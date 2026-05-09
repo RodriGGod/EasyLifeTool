@@ -108,3 +108,9 @@ dmypy.json
 
 # Pyre type checker
 .pyre/
+
+# SDD infrastructure
+.atl/
+
+# Claude Code local settings
+.claude/
