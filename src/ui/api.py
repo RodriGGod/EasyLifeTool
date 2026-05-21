@@ -6,12 +6,16 @@ import keyboard
 import tkinter as tk
 from tkinter import filedialog
 import os
+import subprocess
 
 from core.config import get_config
+from core.logger import get_logger
 from core.registry import RegistryManager
 from core.paths import get_executable_path
 from modules.browser.detector import detect_browsers
 from utils.process import restart_process
+
+_log = get_logger('config')
 
 
 class ConfigAPI:
@@ -95,8 +99,8 @@ class ConfigAPI:
                 return True
             return False
         except Exception as e:
-            print(f"Error saving config: {e}")
-            return str(e)
+            _log.exception(f"Error guardando configuración: {e}")
+            return False
     
     def cerrar_app(self):
         """Close the application."""
@@ -104,7 +108,7 @@ class ConfigAPI:
     
     def open_default_apps(self):
         """Open Windows default apps settings."""
-        os.system('start ms-settings:defaultapps')
+        subprocess.Popen(['cmd', '/c', 'start', 'ms-settings:defaultapps'])
     
     def toggle_autostart(self, enable):
         """

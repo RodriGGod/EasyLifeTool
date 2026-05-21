@@ -38,6 +38,17 @@ def get_config_file():
     return os.path.join(get_app_data_dir(), 'config.json')
 
 
+def get_logs_dir():
+    """Get the directory for log files, creating it if needed."""
+    logs_dir = os.path.join(get_app_data_dir(), 'logs')
+    if not os.path.exists(logs_dir):
+        try:
+            os.makedirs(logs_dir)
+        except Exception:
+            pass
+    return logs_dir
+
+
 def get_web_dir():
     """Get the path to the web UI directory."""
     return os.path.join(get_base_dir(), 'ui', 'web')

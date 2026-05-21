@@ -5,7 +5,11 @@ Handles process killing, restarting, and monitoring.
 import psutil
 import os
 import sys
+import subprocess
 from core.paths import get_executable_path
+from core.logger import get_logger
+
+_log = get_logger('process')
 
 
 def kill_process_by_name(process_name):
@@ -50,14 +54,12 @@ def restart_process(process_name):
     if os.path.exists(exe_path):
         try:
             if exe_path.endswith('.py'):
-                # Python script - run with python
-                os.system(f'start python "{exe_path}"')
+                subprocess.Popen([sys.executable, exe_path])
             else:
-                # Executable - run directly
-                os.startfile(exe_path)
+                subprocess.Popen([exe_path])
             return True
         except Exception as e:
-            print(f"Error starting process: {e}")
+            _log.exception(f"Error starting process: {e}")
             return False
     
     return False

@@ -74,9 +74,9 @@ This project uses `PyInstaller` to build the executables and `Inno Setup` to cre
     Run the following commands to build the `.exe` files in `src/dist`:
     ```bash
     cd src
-    pyinstaller main.spec
-    pyinstaller controller.spec
-    pyinstaller proxy.spec
+    pyinstaller --clean --noconfirm main.spec
+    pyinstaller --clean --noconfirm controlador.spec
+    pyinstaller --clean --noconfirm proxy.spec
     ```
 
 2.  **Build Installer**:

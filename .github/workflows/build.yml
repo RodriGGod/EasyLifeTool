@@ -1,0 +1,71 @@
+name: Build Windows binaries
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: PyInstaller build (Windows)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pyinstaller
+
+      - name: Build EZLife_Config.exe
+        working-directory: src
+        run: pyinstaller --clean --noconfirm main.spec
+
+      - name: Build controlador.exe
+        working-directory: src
+        run: pyinstaller --clean --noconfirm controlador.spec
+
+      - name: Build EZLife_Browser.exe
+        working-directory: src
+        run: pyinstaller --clean --noconfirm proxy.spec
+
+      - name: Verify build artifacts
+        working-directory: src/dist
+        shell: pwsh
+        run: |
+          $expected = @('EZLife_Config.exe', 'controlador.exe', 'EZLife_Browser.exe')
+          $missing = @()
+          foreach ($f in $expected) {
+            if (-not (Test-Path $f)) { $missing += $f }
+          }
+          if ($missing.Count -gt 0) {
+            Write-Error "Missing artifacts: $($missing -join ', ')"
+            exit 1
+          }
+          Get-ChildItem -File | Format-Table Name, Length, LastWriteTime
+
+      - name: Upload unsigned binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: ezlife-unsigned-binaries
+          path: |
+            src/dist/EZLife_Config.exe
+            src/dist/controlador.exe
+            src/dist/EZLife_Browser.exe
+          if-no-files-found: error
+          retention-days: 30

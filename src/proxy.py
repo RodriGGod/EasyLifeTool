@@ -3,15 +3,15 @@ EZLife Tool - Browser Proxy Entry Point
 Opens URLs in the currently selected browser.
 """
 import sys
+from core.logger import get_logger
 from modules.browser.proxy import open_url
+
+log = get_logger('proxy')
 
 
 def main():
-    """Open URL in current browser."""
-    # Get URL from command line arguments
     url = sys.argv[1] if len(sys.argv) > 1 else "https://www.google.com"
-    
-    # Open in current browser
+    log.info(f"Abriendo URL: {url}")
     open_url(url)
 
 

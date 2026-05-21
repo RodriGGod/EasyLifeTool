@@ -5,22 +5,23 @@ Launches the PyWebview configuration interface.
 import webview
 import os
 from core.paths import get_web_dir
+from core.logger import get_logger
 from ui.api import ConfigAPI
+
+log = get_logger('config')
 
 
 def main():
-    """Launch the configuration GUI."""
     api = ConfigAPI()
-    
-    # Get path to HTML file
+
     html_file = os.path.join(get_web_dir(), 'index.html')
-    
+
     if not os.path.exists(html_file):
-        print(f"ERROR: Cannot find {html_file}")
-        print("Make sure the web directory is properly bundled.")
+        log.error(f"No se encuentra el archivo de UI: {html_file}")
         return
-    
-    # Create and start window
+
+    log.info("Lanzando interfaz de configuración")
+
     window = webview.create_window(
         'EZLife Tool',
         url=html_file,
@@ -31,9 +32,9 @@ def main():
         frameless=True,
         transparent=True,
         easy_drag=True,
-        resizable=True
+        resizable=True,
     )
-    
+
     webview.start(debug=False)
 
 

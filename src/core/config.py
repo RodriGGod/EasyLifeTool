@@ -5,6 +5,9 @@ Handles reading, writing, and validating configuration files.
 import json
 import os
 from core.paths import get_config_file
+from core.logger import get_logger
+
+_log = get_logger('config')
 
 
 class Config:
@@ -14,21 +17,47 @@ class Config:
         self.config_file = get_config_file()
         self._data = None
     
+    def _validate(self, data):
+        if not isinstance(data, dict):
+            return False
+        if 'atajo' in data and not isinstance(data['atajo'], str):
+            return False
+        browsers = data.get('navegadores_activos', [])
+        if not isinstance(browsers, list):
+            return False
+        for b in browsers:
+            if not isinstance(b, dict):
+                return False
+            if not isinstance(b.get('nombre', ''), str):
+                return False
+            ruta = b.get('ruta', '')
+            if not isinstance(ruta, str) or not ruta.lower().endswith('.exe'):
+                return False
+        idx = data.get('indice_actual', 0)
+        if not isinstance(idx, int) or idx < 0:
+            return False
+        return True
+
     def load(self):
         """
         Load configuration from file.
-        
+
         Returns:
             dict: Configuration data, or empty dict if file doesn't exist or is invalid
         """
         if os.path.exists(self.config_file):
             try:
                 with open(self.config_file, 'r', encoding='utf-8') as f:
-                    self._data = json.load(f)
+                    data = json.load(f)
+                if not self._validate(data):
+                    _log.warning("Config file failed validation — using empty config")
+                    self._data = {}
                     return self._data
+                self._data = data
+                return self._data
             except Exception as e:
-                print(f"Error loading config: {e}")
-        
+                _log.exception(f"Error loading config: {e}")
+
         self._data = {}
         return self._data
     
@@ -48,7 +77,7 @@ class Config:
             self._data = data
             return True
         except Exception as e:
-            print(f"Error saving config: {e}")
+            _log.exception(f"Error saving config: {e}")
             return False
     
     def get(self, key, default=None):

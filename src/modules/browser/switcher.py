@@ -5,6 +5,9 @@ Handles browser rotation and switching logic.
 from modules.base_module import BaseModule
 from modules.browser.detector import detect_browsers
 from utils.tooltip import show_tooltip
+from core.logger import get_logger
+
+_log = get_logger('daemon')
 
 
 class BrowserModule(BaseModule):
@@ -43,24 +46,27 @@ class BrowserModule(BaseModule):
     
     def switch_to_next(self):
         """Switch to next browser in rotation."""
-        active = self.get_active_targets()
-        if not active:
+        try:
+            active = self.get_active_targets()
+            if not active:
+                return None
+
+            idx = self.config.get('indice_actual', 0)
+            next_idx = (idx + 1) % len(active)
+            self.config.set('indice_actual', next_idx)
+
+            new_browser = active[next_idx]
+            _log.info(f"Cambiado a navegador: {new_browser.get('nombre', '?')} (índice {next_idx})")
+
+            try:
+                show_tooltip(f"🌍 Cambiado a: {new_browser['nombre']}")
+            except Exception:
+                pass
+
+            return new_browser
+        except Exception as e:
+            _log.exception(f"Error al cambiar navegador: {e}")
             return None
-        
-        # Calculate next index
-        idx = self.config.get('indice_actual', 0)
-        next_idx = (idx + 1) % len(active)
-        
-        # Save new index
-        self.config.set('indice_actual', next_idx)
-        
-        # Get new current browser
-        new_browser = active[next_idx]
-        
-        # Show visual feedback
-        show_tooltip(f"🌍 Cambiado a: {new_browser['nombre']}")
-        
-        return new_browser
     
     def get_hotkey(self):
         """Get browser switching hotkey."""
