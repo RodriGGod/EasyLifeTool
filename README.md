@@ -19,6 +19,27 @@ EZLife Tool is a context switching utility designed to make managing multiple br
 2.  Run the installer and follow the on-screen instructions.
 3.  Once installed, the EZLife Controller will start automatically. You can access the settings by opening "EZLife Tool".
 
+> **⚠️ "Windows protected your PC" / SmartScreen warning**
+>
+> EZLife Tool is **not code-signed** (a code-signing certificate is a paid,
+> company-only product for EV — overkill for a personal tool). The first time
+> you run the installer, Windows SmartScreen may show a blue *"Windows
+> protected your PC"* screen. This is expected for any unsigned app, **not** a
+> sign of malware. To proceed:
+>
+> 1. Click **More info**.
+> 2. Click **Run anyway**.
+>
+> This is a one-time prompt per machine.
+>
+> **Antivirus false positive?** Because the app registers a global hotkey and
+> ships as a PyInstaller binary, some antivirus engines may flag it
+> heuristically. The build is hardened against this (no UPX, embedded version
+> info and icon, `onedir` instead of `onefile`). If Microsoft Defender still
+> flags it, you can submit the binary for analysis at
+> [microsoft.com/wdsi/filesubmission](https://www.microsoft.com/wdsi/filesubmission)
+> and it will be whitelisted after review.
+
 ### For Developers
 
 If you want to contribute to the project or build it from source:
@@ -71,12 +92,14 @@ You can run the components individually:
 This project uses `PyInstaller` to build the executables and `Inno Setup` to create the installer.
 
 1.  **Build Executables**:
-    Run the following commands to build the `.exe` files in `src/dist`:
+    A single combined spec builds all three executables into one shared
+    `onedir` folder (`src/dist/EZLife`). `onedir` is used on purpose: unlike
+    `onefile`, it does not self-extract to `%TEMP%` on every launch — which is
+    the main antivirus false-positive trigger for PyInstaller apps — and it
+    starts faster.
     ```bash
     cd src
-    pyinstaller --clean --noconfirm main.spec
-    pyinstaller --clean --noconfirm controlador.spec
-    pyinstaller --clean --noconfirm proxy.spec
+    pyinstaller --clean --noconfirm ezlife.spec
     ```
 
 2.  **Build Installer**:

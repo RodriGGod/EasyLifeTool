@@ -11,17 +11,28 @@ AppId={{A1B2C3D4-E5F6-7890-ABCD-EF1234567890}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
+AppPublisherURL=https://github.com/RodriGGod/EZ-life
+AppSupportURL=https://github.com/RodriGGod/EZ-life/issues
+AppUpdatesURL=https://github.com/RodriGGod/EZ-life/releases
 DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 ; GUARDARÁ EL INSTALADOR EN LA CARPETA "Output" DENTRO DE TU CARPETA BUILD
-OutputDir=Output 
+OutputDir=Output
 OutputBaseFilename=EZLifeInstaller
 ; Icono del instalador
 SetupIconFile=src\resources\EZlifeLogo.ico
+; Icono mostrado en "Agregar o quitar programas"
+UninstallDisplayIcon={app}\EZlifeLogo.ico
 Compression=lzma
 SolidCompression=yes
 WizardStyle=modern
 PrivilegesRequired=admin
+ArchitecturesInstallIn64BitMode=x64compatible
+; Metadata del propio instalador (ayuda en heuristicas AV y se ve profesional)
+VersionInfoVersion=1.0.0.0
+VersionInfoCompany={#MyAppPublisher}
+VersionInfoProductName={#MyAppName}
+VersionInfoDescription={#MyAppName} Setup
 ; Evitar que pida reiniciar
 RestartIfNeededByRun=no
 ; Cerrar automáticamente las aplicaciones que están en uso
@@ -36,10 +47,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Name: "autostart"; Description: "Ejecutar controlador al inicio de Windows"; GroupDescription: "Opciones adicionales:"
 
 [Files]
-; Archivos compilados desde src\dist
-Source: "src\dist\EZLife_Config.exe"; DestDir: "{app}"; Flags: ignoreversion restartreplace
-Source: "src\dist\controlador.exe"; DestDir: "{app}"; Flags: ignoreversion restartreplace
-Source: "src\dist\EZLife_Browser.exe"; DestDir: "{app}"; Flags: ignoreversion restartreplace
+; Build onedir combinado: copia los 3 exe + _internal compartido desde src\dist\EZLife
+Source: "src\dist\EZLife\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs restartreplace
 ; Incluir el icono en la instalación
 Source: "src\resources\EZlifeLogo.ico"; DestDir: "{app}"; Flags: ignoreversion
 
@@ -80,3 +89,8 @@ Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChang
 [Registry]
 ; Ejecutar controlador.exe al inicio de Windows (si el usuario marcó la opción)
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "EZLifeController"; ValueData: """{app}\controlador.exe"""; Tasks: autostart
+
+[UninstallRun]
+; Matar el controlador en segundo plano para liberar los .exe antes de borrarlos
+Filename: "{sys}\taskkill.exe"; Parameters: "/f /im controlador.exe"; Flags: runhidden; RunOnceId: "KillController"
+Filename: "{sys}\taskkill.exe"; Parameters: "/f /im EZLife_Browser.exe"; Flags: runhidden; RunOnceId: "KillBrowser"

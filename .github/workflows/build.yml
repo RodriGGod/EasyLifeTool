@@ -32,20 +32,12 @@ jobs:
           pip install -r requirements.txt
           pip install pyinstaller
 
-      - name: Build EZLife_Config.exe
+      - name: Build EZLife (onedir combinado)
         working-directory: src
-        run: pyinstaller --clean --noconfirm main.spec
-
-      - name: Build controlador.exe
-        working-directory: src
-        run: pyinstaller --clean --noconfirm controlador.spec
-
-      - name: Build EZLife_Browser.exe
-        working-directory: src
-        run: pyinstaller --clean --noconfirm proxy.spec
+        run: pyinstaller --clean --noconfirm ezlife.spec
 
       - name: Verify build artifacts
-        working-directory: src/dist
+        working-directory: src/dist/EZLife
         shell: pwsh
         run: |
           $expected = @('EZLife_Config.exe', 'controlador.exe', 'EZLife_Browser.exe')
@@ -63,9 +55,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ezlife-unsigned-binaries
-          path: |
-            src/dist/EZLife_Config.exe
-            src/dist/controlador.exe
-            src/dist/EZLife_Browser.exe
+          path: src/dist/EZLife
           if-no-files-found: error
           retention-days: 30

@@ -10,9 +10,10 @@ Write-Host ""
 $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent $MyInvocation.MyCommand.Definition
 $srcDir = Join-Path $repoRoot "src"
-$distDir = Join-Path $srcDir "dist"
+# Build onedir combinado: los 3 exe quedan en dist\EZLife con _internal compartido.
+$distDir = Join-Path $srcDir "dist\EZLife"
 
-# -------- 1) Compilar los 3 .exe con PyInstaller --clean --noconfirm --------
+# -------- 1) Compilar los 3 .exe con PyInstaller (spec combinado onedir) --------
 
 $pyinstaller = "pyinstaller"
 try {
@@ -23,18 +24,13 @@ try {
     exit 1
 }
 
-$specs = @("main.spec", "controlador.spec", "proxy.spec")
-
-Write-Host "Compilando con PyInstaller (build limpio, sin UPX)..." -ForegroundColor Green
+Write-Host "Compilando con PyInstaller (onedir combinado, build limpio, sin UPX)..." -ForegroundColor Green
 Push-Location $srcDir
 try {
-    foreach ($spec in $specs) {
-        Write-Host "   -> $spec" -ForegroundColor Gray
-        & $pyinstaller --clean --noconfirm $spec
-        if ($LASTEXITCODE -ne 0) {
-            Write-Host "Error al compilar $spec" -ForegroundColor Red
-            exit 1
-        }
+    & $pyinstaller --clean --noconfirm ezlife.spec
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "Error al compilar ezlife.spec" -ForegroundColor Red
+        exit 1
     }
 } finally {
     Pop-Location

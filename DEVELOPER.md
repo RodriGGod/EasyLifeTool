@@ -40,12 +40,9 @@ src/
 │   ├── process.py             # Process management
 │   └── tooltip.py             # Visual feedback
 │
-├── build/                     # Build configuration
-│   ├── main.spec
-│   ├── proxy.spec
-│   └── daemon.spec
+├── ezlife.spec                # Combined onedir build spec (3 exes, shared _internal)
 │
-└── dist/                      # Compiled executables (gitignored)
+└── dist/EZLife/               # Compiled onedir output (gitignored)
 
 ## Architecture: One Proxy Per Module
 
@@ -140,13 +137,13 @@ python src/proxy.py       # Browser proxy
 
 ### Production Build
 
-Compile with PyInstaller:
+Compile with PyInstaller (single combined onedir spec):
 
 ```bash
 cd src
-pyinstaller main.spec      # Creates dist/EZLife_Config.exe
-pyinstaller daemon.spec    # Creates dist/daemon.exe
-pyinstaller proxy.spec     # Creates dist/proxy.exe
+pyinstaller --clean --noconfirm ezlife.spec
+# Output: dist/EZLife/ with EZLife_Config.exe, controlador.exe,
+# EZLife_Browser.exe and a shared _internal/ folder.
 ```
 
 ## Configuration
