@@ -59,13 +59,28 @@ if ($missing.Count -gt 0) {
 
 # -------- 3) Compilar el instalador Inno Setup --------
 
-$iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+# Buscar ISCC.exe en las rutas habituales (incluye instalacion por-usuario de winget) y en el PATH
+$isccCandidates = @(
+    "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
+    "C:\Program Files\Inno Setup 6\ISCC.exe",
+    (Join-Path $env:LOCALAPPDATA "Programs\Inno Setup 6\ISCC.exe")
+)
+$iscc = $isccCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
 
-if (-not (Test-Path $iscc)) {
-    Write-Host "Error: Inno Setup no encontrado en: $iscc" -ForegroundColor Red
+if (-not $iscc) {
+    $cmd = Get-Command iscc -ErrorAction SilentlyContinue
+    if ($cmd) { $iscc = $cmd.Source }
+}
+
+if (-not $iscc) {
+    Write-Host "Error: Inno Setup (ISCC.exe) no encontrado." -ForegroundColor Red
+    Write-Host "   Rutas probadas:" -ForegroundColor Yellow
+    $isccCandidates | ForEach-Object { Write-Host "   - $_" -ForegroundColor Yellow }
     Write-Host "   Instalalo desde: https://jrsoftware.org/isdl.php" -ForegroundColor Yellow
     exit 1
 }
+
+Write-Host "Inno Setup encontrado en: $iscc" -ForegroundColor Gray
 
 Write-Host ""
 Write-Host "Compilando instalador..." -ForegroundColor Green
