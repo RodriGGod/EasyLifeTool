@@ -35,6 +35,9 @@ def main():
         resizable=True,
     )
 
+    # Conectar la ventana a la API para los controles min/max/close
+    api.set_window(window)
+
     webview.start(debug=False)
 
 

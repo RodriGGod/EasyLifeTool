@@ -1,4 +1,22 @@
-/* --- 🎨 ESTILO: HACKER TERMINAL (PURE BLACK & LIME) --- */
+/* --- 🎨 ESTILO: FUTURISTIC HUD (BLACK / WHITE / MATRIX GREEN) --- */
+
+/* Fuentes empaquetadas localmente (offline-safe, viajan dentro del .exe) */
+@font-face {
+    font-family: 'Orbitron';
+    src: url('fonts/Orbitron.woff2') format('woff2');
+    font-weight: 400 900;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Share Tech Mono';
+    src: url('fonts/ShareTechMono.woff2') format('woff2');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+}
+
 :root {
     /* COLORES BASE */
     --bg-app: rgba(0, 0, 0, 0.95);
@@ -14,20 +32,27 @@
     --text-muted: #888888;
 
     /* TIPOGRAFÍA */
-    --font-stack: Menlo, Monaco, Lucida Console, "Courier New", Courier, monospace;
+    --font-stack: "Share Tech Mono", Menlo, Monaco, "Courier New", monospace;
 }
 
 html {
     background-color: transparent;
+    height: 100%;
+    overflow: hidden;
 }
 
 body {
     background-color: var(--bg-app);
     color: var(--text-main);
     font-family: var(--font-stack);
+
+    /* Alto fijo a la ventana: nada de scroll, panel cyberpunk estatico */
+    box-sizing: border-box;
+    height: calc(100vh - 16px);
     margin: 8px;
     /* Margen para que se vea el borde exterior */
-    padding: 30px;
+    /* padding-top mayor para dejar sitio a la barra de título (34px) */
+    padding: 48px 30px 30px;
 
     /* Borde de la ventana propia */
     border: 1px solid #333;
@@ -36,22 +61,26 @@ body {
     /* Sombra para que destaque sobre el escritorio */
     box-shadow: 0 0 30px rgba(0, 0, 0, 0.8);
 
-    /* Permitir scroll vertical */
-    min-height: 100vh;
-    overflow-y: auto;
-    overflow-x: hidden;
+    /* Sin scroll de ventana (la lista interna conserva el suyo) */
+    overflow: hidden;
 }
 
 /* --- TITULO --- */
 h1 {
-    font-weight: 700;
-    letter-spacing: 4px;
+    font-family: var(--font-display);
+    font-weight: 900;
+    letter-spacing: 8px;
     text-transform: uppercase;
-    font-size: 1.2rem;
+    font-size: 1.5rem;
     text-align: center;
     margin-bottom: 5px;
     /* Reducido para acercar el h4 */
     color: var(--text-main);
+    /* Glow holográfico verde + blanco */
+    text-shadow:
+        0 0 6px rgba(255, 255, 255, 0.45),
+        0 0 16px rgba(0, 255, 0, 0.35),
+        0 0 32px rgba(0, 255, 0, 0.2);
     border: none;
     /* Quitamos borde del h1 */
     padding-bottom: 0;
@@ -490,47 +519,213 @@ input,
     -webkit-app-region: no-drag;
 }
 
-/* --- ZONA DE ARRASTRE (DRAG ZONE) --- */
+/* --- BARRA DE TÍTULO ESTILO WINDOWS (blanca) --- */
 .title-bar {
     position: fixed;
     top: 0;
     left: 0;
     right: 0;
-    height: 50px;
-    /* Altura de la zona invisible para agarrar */
+    height: 34px;
     z-index: 1000;
     display: flex;
-    justify-content: flex-end;
-    /* Botón a la derecha */
-    padding: 15px;
+    align-items: center;
+    justify-content: space-between;
+    padding-left: 14px;
 
-    /* ESTO ES LO QUE PERMITE ARRASTRAR LA VENTANA */
+    background: #ffffff;
+    border-bottom: 1px solid #cfcfcf;
+
+    /* Permite arrastrar la ventana desde la barra */
     -webkit-app-region: drag;
-
-    /* Para que no tape el click de cosas que estén muy arriba si las hubiera */
-    pointer-events: auto;
 }
 
-/* IMPORTANTE: El botón de cerrar debe ser "NO ARRASTRABLE" para poder hacer clic */
-.btn-close {
+.title-bar-label {
+    font-family: var(--font-display);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: #111;
+    pointer-events: none;
+}
+
+/* Los botones NO deben arrastrar, si no no se pueden clicar */
+.window-controls {
+    display: flex;
+    height: 100%;
     -webkit-app-region: no-drag;
+}
+
+.win-btn {
+    width: 46px;
+    height: 100%;
     background: transparent;
     border: none;
-    color: #ffffff;
+    color: #111;
     font-family: var(--font-stack);
-    font-weight: bold;
-    font-size: 1rem;
+    font-size: 0.95rem;
     cursor: pointer;
-    padding: 5px 12px;
-    transition: 0.2s;
-    height: 30px;
     display: flex;
     align-items: center;
     justify-content: center;
+    transition: background 0.15s, color 0.15s;
 }
 
-.btn-close:hover {
-    color: var(--accent);
+.win-btn:hover {
+    background: #e3e3e3;
+}
 
-    box-shadow: 0 0 10px rgba(0, 255, 0, 0.2);
+/* Minimizar: línea nítida y más visible dibujada por CSS */
+.win-min {
+    font-size: 0;
+}
+
+.win-min::before {
+    content: "";
+    width: 14px;
+    height: 2px;
+    background: currentColor;
+}
+
+.win-close:hover {
+    background: #e81123;
+    color: #ffffff;
+}
+
+/* ===================================================== */
+/* ===== HUD / SF.2031 DECORATION (100% cosmético) ===== */
+/* ===== Solo blanco / negro / verde matrix          === */
+/* ===================================================== */
+
+:root {
+    --accent-dim: rgba(0, 255, 0, 0.35);
+    --hud-line: rgba(255, 255, 255, 0.18);
+    --hud-dim: rgba(255, 255, 255, 0.45);
+    --font-display: "Orbitron", "Arial Narrow", "Bahnschrift", sans-serif;
+}
+
+/* Rejilla técnica de fondo + halo verde superior, sobre el negro base */
+body {
+    background-image:
+        linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+        radial-gradient(circle at 50% -10%, rgba(0, 255, 0, 0.06), transparent 55%);
+    background-size: 38px 38px, 38px 38px, 100% 100%;
+    background-attachment: fixed;
+}
+
+/* Scanlines CRT por encima de todo (no bloquea clicks ni el arrastre) */
+.fx-scanlines {
+    position: fixed;
+    inset: 0;
+    z-index: 9998;
+    pointer-events: none;
+    background: repeating-linear-gradient(0deg,
+            rgba(0, 0, 0, 0) 0px,
+            rgba(0, 0, 0, 0) 2px,
+            rgba(0, 0, 0, 0.22) 3px,
+            rgba(0, 0, 0, 0) 4px);
+    opacity: 0.35;
+}
+
+/* Corchetes verdes en las esquinas de la tarjeta principal */
+.brk {
+    position: absolute;
+    width: 13px;
+    height: 13px;
+    z-index: 2;
+    pointer-events: none;
+    border-color: var(--accent);
+    border-style: solid;
+}
+
+.brk-tr { top: 5px; right: 5px; border-width: 2px 2px 0 0; }
+.brk-bl { bottom: 5px; left: 5px; border-width: 0 0 2px 2px; }
+.brk-br { bottom: 5px; right: 5px; border-width: 0 2px 2px 0; }
+
+/* Etiqueta de sector sobre la tarjeta */
+.module-tag {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 2;
+    pointer-events: none;
+    background: var(--accent);
+    color: #000;
+    font-size: 0.55rem;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding: 2px 8px;
+}
+
+/* Título con glitch sutil (solo verde + blanco) */
+h1.glitch {
+    position: relative;
+}
+
+h1.glitch::before,
+h1.glitch::after {
+    content: attr(data-text);
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    font-family: var(--font-display);
+    font-weight: 900;
+    font-size: 1.5rem;
+    text-align: center;
+    letter-spacing: 8px;
+    text-transform: uppercase;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+h1.glitch::before {
+    color: var(--accent);
+    transform: translate(-2px, 0);
+    clip-path: inset(0 0 55% 0);
+    opacity: 0.75;
+    animation: glitchTop 3.2s infinite steps(2, end);
+}
+
+h1.glitch::after {
+    color: #fff;
+    transform: translate(2px, 0);
+    clip-path: inset(55% 0 0 0);
+    opacity: 0.5;
+    animation: glitchBot 2.6s infinite steps(2, end);
+}
+
+@keyframes glitchTop {
+    0%, 90%, 100% { transform: translate(-2px, 0); }
+    92% { transform: translate(-5px, -1px); }
+    96% { transform: translate(3px, 1px); }
+}
+
+@keyframes glitchBot {
+    0%, 88%, 100% { transform: translate(2px, 0); }
+    90% { transform: translate(5px, 1px); }
+    95% { transform: translate(-3px, -1px); }
+}
+
+/* Línea de telemetría inferior */
+.hud-footer {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    margin-top: 18px;
+    padding-top: 10px;
+    border-top: 1px solid var(--hud-line);
+    font-size: 0.55rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--hud-dim);
+    pointer-events: none;
+}
+
+.hud-footer .hud-blink {
+    color: var(--accent);
+    animation: pulse 1.2s infinite;
 }

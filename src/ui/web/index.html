@@ -10,14 +10,26 @@
 
 <body>
 
+    <!-- ===== CAPAS HUD (100% cosméticas, sin lógica) ===== -->
+    <div class="fx-scanlines" aria-hidden="true"></div>
+
     <div class="title-bar">
-        <button class="btn-close" onclick="cerrarApp()">X</button>
+        <div class="title-bar-label">EZLIFE.SYS</div>
+        <div class="window-controls">
+            <button class="win-btn win-min" onclick="minimizarApp()" title="Minimizar">&#8211;</button>
+            <button class="win-btn win-max" onclick="maximizarApp()" title="Maximizar">&#9744;</button>
+            <button class="win-btn win-close" onclick="cerrarApp()" title="Cerrar">&#10005;</button>
+        </div>
     </div>
 
-    <h1 style="margin-top: 10px;">EZLife</h1>
+    <h1 class="glitch" data-text="EZLIFE" style="margin-top: 10px;">EZLIFE</h1>
     <h4>by RodriGGod</h4>
 
     <div class="module-row">
+        <span class="module-tag" aria-hidden="true">705 / CAUTION</span>
+        <span class="brk brk-tr" aria-hidden="true"></span>
+        <span class="brk brk-bl" aria-hidden="true"></span>
+        <span class="brk brk-br" aria-hidden="true"></span>
         <div class="module-info">
             <div class="module-title">Browsers</div>
             <div class="module-desc">Web Executable Management</div>
@@ -61,6 +73,14 @@
                 <span>Run on Windows Startup</span>
             </label>
         </div>
+    </div>
+
+    <!-- ===== TELEMETRÍA HUD (cosmética) ===== -->
+    <div class="hud-footer" aria-hidden="true">
+        <span>TASKS: 02</span>
+        <span class="hud-blink">● LIVE</span>
+        <span>NEW PARAPLUIE COMPLETE</span>
+        <span>EZLIFE.SYS // SINCE 2031</span>
     </div>
 
     <script>
@@ -162,6 +182,14 @@
 
         function cerrarApp() {
             window.pywebview.api.cerrar_app();
+        }
+
+        function minimizarApp() {
+            window.pywebview.api.minimizar_app();
+        }
+
+        function maximizarApp() {
+            window.pywebview.api.maximizar_app();
         }
 
         function abrirDefaultApps() {

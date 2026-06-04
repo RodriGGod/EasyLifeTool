@@ -23,7 +23,32 @@ class ConfigAPI:
     
     def __init__(self):
         self.config = get_config()
-    
+        self._window = None
+        self._maximized = False
+
+    def set_window(self, window):
+        """Guarda la referencia a la ventana de pywebview para los controles."""
+        self._window = window
+
+    def minimizar_app(self):
+        """Minimiza la ventana."""
+        if self._window:
+            self._window.minimize()
+
+    def maximizar_app(self):
+        """Alterna entre maximizar y restaurar la ventana."""
+        if not self._window:
+            return
+        try:
+            if self._maximized:
+                self._window.restore()
+            else:
+                self._window.maximize()
+            self._maximized = not self._maximized
+        except Exception as e:
+            # Algunas versiones de pywebview no soportan maximize/restore
+            _log.warning(f"maximizar/restaurar no soportado: {e}")
+
     def get_data_inicial(self):
         """
         Get initial data for the UI.
