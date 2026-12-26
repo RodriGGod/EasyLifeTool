@@ -1,4 +1,4 @@
-// Piezas que comparten los apartados (Health, Uninstaller).
+// Piezas que comparten los apartados (Health, Uninstaller, Drivers).
 
 function el(tag, className, text) {
     const node = document.createElement(tag);

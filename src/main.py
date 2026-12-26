@@ -6,6 +6,7 @@ import os
 import sys
 from core.paths import get_web_dir
 from core.logger import get_logger
+from modules.drivers import installer as driver_install
 from modules.health import startup
 from modules.uninstaller import leftovers
 from ui.api import ConfigAPI
@@ -22,6 +23,11 @@ def main():
     # Igual, para mandar a la papelera los restos de un programa desinstalado
     if len(sys.argv) > 4 and sys.argv[1] == leftovers.ELEVATED_ARG:
         leftovers.recycle_machine(sys.argv[2:])
+        return
+
+    # Igual, para que Windows Update instale los drivers elegidos
+    if len(sys.argv) > 3 and sys.argv[1] == driver_install.ELEVATED_ARG:
+        driver_install.install_machine(sys.argv[2:])
         return
 
     import webview

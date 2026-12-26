@@ -96,6 +96,20 @@
             oninput="Uninstaller.renderList()">
         <div class="health-list" id="unList"></div>
     </div>
+
+    <!-- Sección DRIVERS: mismo sitio y mismo estilo que HEALTH -->
+    <div class="health-panel" id="driversPanel">
+        <div class="health-head">
+            <div>
+                <div class="module-title" id="drHeadline"></div>
+                <div class="module-desc" id="drDesc"></div>
+            </div>
+            <button class="btn-save" id="btnDrivers" onclick="Drivers.scan()">START SCAN</button>
+        </div>
+        <input type="text" class="un-search" id="drSearch" placeholder="Search by name"
+            oninput="Drivers.renderList()">
+        <div class="health-list" id="drList"></div>
+    </div>
     </div>
 
 
@@ -133,6 +147,7 @@
     <script src="common.js"></script>
     <script src="health.js"></script>
     <script src="uninstaller.js"></script>
+    <script src="drivers.js"></script>
     <script>
         // Una entrada por categoría: {id, nombre, descripcion, kind, extensiones, atajo, targets}
         let categorias = [];
@@ -143,7 +158,7 @@
         const SECCIONES = [
             { id: 'health', nombre: 'Health', subtabs: () => Health.subtabs() },
             { id: 'uninstaller', nombre: 'Uninstaller', subtabs: () => Uninstaller.subtabs() },
-            { id: 'drivers', nombre: 'Drivers' },
+            { id: 'drivers', nombre: 'Drivers', subtabs: () => Drivers.subtabs() },
             { id: 'defaults', nombre: 'Default apps', subtabs: subtabsCategorias },
         ];
         let seccion = SECCIONES[0];
@@ -184,6 +199,7 @@
             renderizarNavegacion();
             if (seccion.id === 'health') Health.render();
             else if (seccion.id === 'uninstaller') Uninstaller.render();
+            else if (seccion.id === 'drivers') Drivers.render();
             else renderizarCategoria();
         }
 
