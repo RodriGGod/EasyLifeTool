@@ -330,8 +330,8 @@ div.health-item {
     padding: 34px 24px 24px;
     background: #000;
     color: #fff;
-    border: 2px solid var(--accent);
-    box-shadow: 0 0 45px rgba(0, 255, 0, 0.35);
+    border: 2px solid var(--neon-border);
+    box-shadow: 0 0 45px rgba(255, 255, 255, 0.25);
     font-family: var(--font-stack);
     -webkit-app-region: no-drag;
 }
@@ -345,7 +345,7 @@ div.health-item {
     top: 0;
     left: 0;
     padding: 3px 10px;
-    background: var(--accent);
+    background: var(--neon-border);
     color: #000;
     font-size: 0.65rem;
     font-weight: 700;
