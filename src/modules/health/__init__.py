@@ -1,7 +1,7 @@
 """
 PC health scan. Scanning is read only: every check looks at the PC and explains
 what it found. Changes happen only through run_action(), with the items the user
-selected and confirmed in the UI.
+chose in the UI.
 
 collectors.py, startup.py and temp_files.py read Windows; rules.py turns that
 data into a recommendation.
@@ -11,9 +11,13 @@ from modules.health import collectors, rules, startup, temp_files
 
 _log = get_logger('health')
 
+_TEMP_CONFIRM = ("You can restore them from the Recycle Bin if something is missing. "
+                 "The space is freed when you empty it.")
+
 # Order shown in the UI. `settings_uri` is the Windows page where the user can
 # act on the recommendation. `actions` are the changes EZLife can make itself: each
-# item of the result that carries that action's id can be selected for it.
+# item of the result that carries that action's id can be selected for it, and the
+# UI asks for confirmation. With `switch`, each item gets an on/off switch instead.
 CHECKS = [
     {
         "id": "antivirus", "group": "Security", "name": "Antivirus",
@@ -35,16 +39,9 @@ CHECKS = [
         "collect": startup.list_programs, "evaluate": rules.startup,
         "settings_uri": "ms-settings:startupapps", "settings_label": "Startup apps",
         "actions": [
-            {
-                "id": "off", "title": "Starts with Windows", "label": "Turn off selected",
-                "confirm": "They will no longer start with Windows. You can turn them on again here.",
-                "run": lambda ids: startup.set_enabled(ids, False),
-            },
-            {
-                "id": "on", "title": "Turned off", "label": "Turn on selected",
-                "confirm": "They will start with Windows again.",
-                "run": lambda ids: startup.set_enabled(ids, True),
-            },
+            # One switch per program, without confirmation: it can be undone right there
+            {"id": "off", "switch": True, "run": lambda ids: startup.set_enabled(ids, False)},
+            {"id": "on", "switch": True, "run": lambda ids: startup.set_enabled(ids, True)},
         ],
     },
     {
@@ -58,10 +55,19 @@ CHECKS = [
         "settings_uri": "ms-settings:storagesense", "settings_label": "Storage",
         "actions": [
             {
-                "id": "delete", "title": "Recommended to delete", "label": "Delete selected",
-                "confirm": "They are deleted for good, not sent to the Recycle Bin.",
-                "select_all": True,
-                "run": temp_files.delete,
+                "id": "safe", "title": "Safe to remove", "label": "Move to Recycle Bin",
+                "note": "Known leftovers. Your programs and your files do not depend on them.",
+                "confirm": _TEMP_CONFIRM, "select_all": True, "run": temp_files.remove,
+            },
+            {
+                "id": "review", "title": "Look first", "label": "Move to Recycle Bin",
+                "note": "EZLife knows what it is, but only you know if you still want it.",
+                "confirm": _TEMP_CONFIRM, "run": temp_files.remove,
+            },
+            {
+                "id": "unknown", "title": "Not identified", "label": "Move to Recycle Bin",
+                "note": "Not recommended: EZLife cannot tell what this is. If in doubt, leave it.",
+                "confirm": _TEMP_CONFIRM, "run": temp_files.remove,
             },
         ],
     },
@@ -122,7 +128,7 @@ def run_action(check_id, action_id, ids):
         failed = action["run"](ids)
     except Exception as e:
         _log.exception(f"Error en la acción {check_id}/{action_id}")
-        failed = [{"label": action["label"], "reason": str(e) or type(e).__name__}]
+        failed = [{"label": check_id, "reason": str(e) or type(e).__name__}]
     return {"failed": failed, "result": run_check(check_id)}
 
 

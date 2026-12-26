@@ -1,27 +1,24 @@
 """
-Temporary files by folder: measure them and delete the ones the user chooses.
+Temporary files: measure them, group them by what they are (temp_identify.py)
+and send to the Recycle Bin the groups the user chooses.
 
-Only what has not changed for TEMP_MIN_AGE_DAYS can be deleted, and it is
-checked again at the moment of deleting. Ids coming from the UI are matched
+Only what has not changed for TEMP_MIN_AGE_DAYS can be removed, and it is
+checked again at the moment of removing. Ids coming from the UI are matched
 against a fresh listing; they are never used as paths.
 """
 import ctypes
 import os
-import shutil
 import stat
-import sys
 import time
 
 from core.logger import get_logger
+from modules.health import temp_identify
 
 _log = get_logger('health')
 
 # Anything newer may still be in use by a program or an installer.
 TEMP_MIN_AGE_DAYS = 7
-SMALL_FOLDER = 1024 ** 2    # smaller folders are listed together
-
-_LOOSE = "*loose"           # "*" cannot be part of a Windows file name
-_SMALL = "*small"
+DETAILS_LIMIT = 100         # names shown per group
 
 
 def _is_link(info):
@@ -37,10 +34,14 @@ def _last_change(info):
 
 def _measure(folder):
     """
-    Size of a folder and its most recent change, including subfolders. Links
-    are not followed. Unreadable content counts as changed just now.
+    Walk a folder with its subfolders. Links are not followed. Unreadable content
+    counts as changed just now.
+
+    Returns:
+        dict: {"size", "newest", "files", "extensions", "programs"}
     """
-    size, newest = 0, 0
+    size, newest, files = 0, 0, 0
+    extensions, programs = set(), []
     pending = [folder]
     while pending:
         try:
@@ -54,9 +55,15 @@ def _measure(folder):
                         pending.append(entry.path)
                     else:
                         size += info.st_size
+                        files += 1
+                        extension = os.path.splitext(entry.name)[1].lower()
+                        extensions.add(extension)
+                        if extension in (".exe", ".dll"):
+                            programs.append((info.st_size, entry.path))
         except OSError:
             newest = float("inf")
-    return size, newest
+    return {"size": size, "newest": newest, "files": files, "extensions": extensions,
+            "programs": temp_identify.rank_programs(programs)}
 
 
 def list_entries(root):
@@ -64,8 +71,8 @@ def list_entries(root):
     Top level of a temporary folder.
 
     Returns:
-        list or None: {"path", "name", "is_dir", "size", "days", "old"};
-                      None if the folder cannot be read
+        list or None: {"path", "name", "is_dir", "size", "days", "old", "files",
+                      "extensions", "programs"}; None if the folder cannot be read
     """
     now = time.time()
     try:
@@ -81,10 +88,13 @@ def list_entries(root):
         if _is_link(info):
             continue
         is_dir = stat.S_ISDIR(info.st_mode)
-        size, newest = _measure(entry.path) if is_dir else (info.st_size, 0)
-        age = now - max(newest, _last_change(info))
+        content = _measure(entry.path) if is_dir else {
+            "size": info.st_size, "newest": 0, "files": 1, "programs": [],
+            "extensions": {os.path.splitext(entry.name)[1].lower()},
+        }
+        age = now - max(content.pop("newest"), _last_change(info))
         entries.append({
-            "path": entry.path, "name": entry.name, "is_dir": is_dir, "size": size,
+            "path": entry.path, "name": entry.name, "is_dir": is_dir, **content,
             "days": max(0, int(age // 86400)) if age > float("-inf") else 0,
             "old": age >= TEMP_MIN_AGE_DAYS * 86400,
         })
@@ -98,14 +108,6 @@ def _places():
     ]
     # TEMP can be set to anything. Unless it looks like a temporary folder, stay out.
     return [p for p in places if os.path.basename(os.path.normpath(p[2])).lower() in ("temp", "tmp")]
-
-
-def _group_id(place, entry):
-    if not entry["is_dir"]:
-        return f"{place}|{_LOOSE}"
-    if entry["size"] < SMALL_FOLDER:
-        return f"{place}|{_SMALL}"
-    return f"{place}|{entry['name']}"
 
 
 def _recycle_bin_size():
@@ -125,20 +127,30 @@ def _recycle_bin_size():
 
 
 def group_entries(place, entries):
-    """What the user can choose: one group per folder, plus small folders and loose files."""
+    """
+    What the user can choose: old entries, together when they are the same thing.
+
+    Returns:
+        list: {"id", "level", "label", "effect", "size", "days", "entries"}
+    """
     groups = {}
     for entry in entries:
         if not entry["old"]:
             continue
-        group_id = _group_id(place, entry)
-        group = groups.setdefault(group_id, {
-            "id": group_id, "name": entry["name"], "size": 0, "count": 0, "days": entry["days"],
-            "kind": {f"{place}|{_LOOSE}": "loose", f"{place}|{_SMALL}": "small"}.get(group_id, "folder"),
-        })
+        what = temp_identify.identify(entry)
+        group_id = f"{place}|{what['level']}|{what['label']}"
+        group = groups.setdefault(group_id, {"id": group_id, **what, "size": 0, "days": entry["days"], "entries": []})
         group["size"] += entry["size"]
-        group["count"] += 1
         group["days"] = min(group["days"], entry["days"])
+        group["entries"].append(entry)
     return list(groups.values())
+
+
+def _public(group):
+    """A group without the paths, for the UI."""
+    entries = sorted(group["entries"], key=lambda e: -e["size"])
+    return {**group, "count": len(entries),
+            "entries": [{"name": e["name"], "size": e["size"]} for e in entries[:DETAILS_LIMIT]]}
 
 
 def collect():
@@ -147,58 +159,88 @@ def collect():
         entries = list_entries(root)
         places.append({
             "name": name,
-            "groups": None if entries is None else group_entries(key, entries),
+            "groups": None if entries is None else [_public(g) for g in group_entries(key, entries)],
             "recent_size": sum(e["size"] for e in entries or [] if not e["old"]),
         })
     return {"places": places, "recycle_bin": _recycle_bin_size()}
 
 
-def _make_writable_and_retry(function, path, _error):
-    os.chmod(path, stat.S_IWRITE)
-    function(path)
-
-
-def delete_entry(entry):
+def _in_use(entry):
     """
-    Delete for good. A folder is renamed first: Windows refuses that while any
-    program has something open inside, so a folder in use is left whole instead
-    of half deleted.
+    Windows refuses to rename a folder while a program has something open inside,
+    so renaming it there and back tells, without touching the content.
     """
-    path = entry["path"]
-    if not entry["is_dir"]:
-        os.remove(path)
-        return
-    doomed = path + ".ezlife-delete"
-    os.rename(path, doomed)
-    handler = "onexc" if sys.version_info >= (3, 12) else "onerror"
+    probe = entry["path"] + ".ezlife-check"
     try:
-        shutil.rmtree(doomed, **{handler: _make_writable_and_retry})
+        os.rename(entry["path"], probe)
+        os.rename(probe, entry["path"])
+        return False
     except OSError:
-        if os.path.isdir(doomed):
-            os.rename(doomed, path)
-        raise
+        return True
 
 
-def delete(ids):
+def _recycle(paths):
     """
-    Delete the chosen groups.
+    Send to the Recycle Bin. If something does not fit there, Windows asks the
+    user before deleting it for good (FOF_WANTNUKEWARNING).
+    """
+    from ctypes import wintypes
+
+    class SHFILEOPSTRUCTW(ctypes.Structure):
+        if ctypes.sizeof(ctypes.c_void_p) == 4:
+            _pack_ = 1   # shellapi.h packs its structures only on 32-bit
+        _fields_ = [
+            ("hwnd", wintypes.HWND), ("wFunc", wintypes.UINT),
+            ("pFrom", ctypes.c_void_p), ("pTo", ctypes.c_void_p),
+            ("fFlags", ctypes.c_uint16), ("fAnyOperationsAborted", wintypes.BOOL),
+            ("hNameMappings", ctypes.c_void_p), ("lpszProgressTitle", wintypes.LPCWSTR),
+        ]
+
+    fo_delete = 3
+    silent, no_confirmation, allow_undo, no_error_ui, want_nuke_warning = 0x4, 0x10, 0x40, 0x400, 0x4000
+    # List of full paths separated by NUL; create_unicode_buffer adds the final one
+    names = ctypes.create_unicode_buffer("\0".join(os.path.abspath(p) for p in paths) + "\0")
+    operation = SHFILEOPSTRUCTW()
+    operation.wFunc = fo_delete
+    operation.pFrom = ctypes.addressof(names)
+    operation.fFlags = silent | no_confirmation | allow_undo | no_error_ui | want_nuke_warning
+
+    ole32 = ctypes.windll.ole32
+    initialized = ole32.CoInitializeEx(None, 2) >= 0   # apartment threaded, as the shell asks
+    try:
+        return ctypes.windll.shell32.SHFileOperationW(ctypes.byref(operation))
+    finally:
+        if initialized:
+            ole32.CoUninitialize()
+
+
+def remove(ids):
+    """
+    Send the chosen groups to the Recycle Bin. A folder in use is left whole.
 
     Returns:
-        list: [{"label", "reason"}] of what could not be deleted
+        list: [{"label", "reason"}] of what is still there
     """
-    wanted, failed, freed = set(ids), [], 0
+    wanted, chosen = set(ids), []
     for key, _, root in _places():
-        if not any(i.startswith(key + "|") for i in wanted):
-            continue
-        for entry in list_entries(root) or []:
-            if not entry["old"] or _group_id(key, entry) not in wanted:
-                continue
-            try:
-                delete_entry(entry)
-                freed += entry["size"]
-                _log.info(f"Temporal borrado: {entry['path']} ({entry['size']} bytes)")
-            except OSError as e:
-                _log.warning(f"No se pudo borrar {entry['path']}: {e}")
-                failed.append({"label": entry["name"], "reason": "In use or protected, left as it was"})
-    _log.info(f"Temporales: {freed} bytes liberados, {len(failed)} sin borrar")
-    return failed
+        if any(i.startswith(key + "|") for i in wanted):
+            for group in group_entries(key, list_entries(root) or []):
+                if group["id"] in wanted:
+                    chosen += group["entries"]
+
+    ready = [e for e in chosen if not e["is_dir"] or not _in_use(e)]
+    if ready:
+        code = _recycle([e["path"] for e in ready])
+        if code:
+            _log.warning(f"SHFileOperation devolvió {code:#x}")
+
+    # What counts is what is left on disk, not what Windows answered
+    left = [e for e in chosen if os.path.lexists(e["path"])]
+    for entry in chosen:
+        if entry in left:
+            _log.warning(f"Temporal sin mover: {entry['path']}")
+        else:
+            _log.info(f"Temporal a la papelera: {entry['path']} ({entry['size']} bytes)")
+    if len(left) > 5:
+        return [{"label": f"{len(left)} of {len(chosen)} items", "reason": "In use or protected, left as they were"}]
+    return [{"label": e["name"], "reason": "In use or protected, left as it was"} for e in left]

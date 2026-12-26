@@ -24,7 +24,8 @@ src/
 │   ├── health/                # PC health scan
 │   │   ├── collectors.py      # Reads Windows, returns plain data
 │   │   ├── startup.py         # Startup programs: list, turn on/off
-│   │   ├── temp_files.py      # Temporary files by folder: measure, delete
+│   │   ├── temp_files.py      # Temporary files: measure, group, recycle
+│   │   ├── temp_identify.py   # What a temporary folder is, and how safe to remove
 │   │   └── rules.py           # Data -> status + recommendation (pure functions)
 │   └── browser/
 │       ├── detector.py        # Browser detection (registry)
@@ -95,18 +96,25 @@ that entry. `tests/test_categories.py` checks the uniqueness rules.
 ## PC health scan
 
 Scanning is read only. Changes go through `run_action()`, with the ids of the
-items the user ticked and confirmed:
+items the user chose. Startup programs have a switch each, applied at once because
+it can be undone there; the rest is ticked and confirmed in a dialog:
 
 - **Startup programs** are turned off like Task Manager does it, with a mark in
   `StartupApproved`. The entry is never deleted, so it can be turned back on.
   Machine-wide entries need administrator: `utils/elevation.py` starts a hidden
   copy of `EZLife_Config` as administrator (`--set-startup`) that does only that,
-  with one Windows prompt for the whole selection. The result is read back from
+  with one Windows prompt. The result is read back from
   the registry, not assumed.
-- **Temporary files** are deleted for good. Only what has not changed or been
-  created in the last 7 days is offered, and that is checked again when deleting.
+- **Temporary files** go to the Recycle Bin. Only what has not changed or been
+  created in the last 7 days is offered, and that is checked again when removing.
   A folder with something open is left whole. Ids are matched against a fresh
   listing and never used as paths.
+
+`temp_identify.py` decides what each temporary folder is: by name patterns known
+for certain, then by its content (personal file types, company in the version data
+of its programs). Add a pattern to `KNOWN_FOLDERS` as "safe" only when the
+program is known to recreate or no longer need it. Whatever is not recognised is
+shown as "Not identified" and never recommended.
 
 Every change is written to `health.log`.
 

@@ -76,7 +76,7 @@
         <div class="health-head">
             <div>
                 <div class="module-title" id="healthHeadline"></div>
-                <div class="module-desc">Scanning only reads. Nothing changes until you select it and confirm.</div>
+                <div class="module-desc">Scanning only reads. Nothing changes unless you choose it.</div>
             </div>
             <button class="btn-save" id="btnScan" onclick="Health.scan()">START SCAN</button>
         </div>
@@ -95,6 +95,18 @@
             </label>
         </div>
     </div>
+
+    <!-- Ventana de confirmación, por encima de toda la app. La abre Health -->
+    <dialog class="confirm-box" id="confirmBox">
+        <div class="confirm-tag">CONFIRM</div>
+        <div class="confirm-title" id="confirmTitle"></div>
+        <div class="confirm-list" id="confirmList"></div>
+        <p id="confirmText"></p>
+        <div class="confirm-buttons">
+            <button class="btn-save confirm-no" id="confirmNo" autofocus>Cancel</button>
+            <button class="btn-save" id="confirmYes"></button>
+        </div>
+    </dialog>
 
     <!-- ===== TELEMETRÍA HUD (cosmética) ===== -->
     <div class="hud-footer" aria-hidden="true">

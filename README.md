@@ -7,7 +7,7 @@ EZLife Tool is a context switching utility designed to make managing multiple br
 - **Context Switching**: Quickly toggle between different browsers (e.g., Brave, Opera GX, Chrome) with a global hotkey.
 - **More than browsers**: The same switch for code editors, video players, image viewers, PDF readers and music players. Each category has its own list of apps and its own hotkey.
 - **Custom Shortcuts**: Define your preferred key combination per category (default for browsers: `Alt Gr + B`).
-- **PC health scan**: The HEALTH section checks antivirus, firewall, pending updates, startup programs, disk space and temporary files. It explains what it finds, and lets you turn startup programs off (or back on) and delete old temporary files by folder. Nothing changes until you select it and confirm.
+- **PC health scan**: The HEALTH section checks antivirus, firewall, pending updates, startup programs, disk space and temporary files. It explains what it finds, and lets you turn startup programs off (or back on) and send old temporary files to the Recycle Bin, grouped by what they are and how safe they are to remove. Nothing changes unless you choose it.
 - **Tray Application**: Runs silently in the system tray (`controlador.exe`).
 - **Configuration GUI**: Easy-to-use interface (`EZLife_Config.exe`) to manage your apps and settings.
 - **Auto-Start**: Option to launch automatically with Windows.

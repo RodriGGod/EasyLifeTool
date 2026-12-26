@@ -1,5 +1,5 @@
-// Sección HEALTH: escaneo de salud del PC. Escanear solo lee; los cambios se
-// eligen con casillas y siempre se confirman.
+// Sección HEALTH: escaneo de salud del PC. Escanear solo lee. Los programas
+// de inicio van con interruptor; lo demás se marca y se confirma en una ventana.
 // index.html pide las subpestañas con Health.subtabs() y repinta con Health.render().
 const Health = (() => {
     const STATUS_LABEL = { ok: 'OK', tip: 'TIP', warn: 'REVIEW', unknown: 'N/A', running: 'SCANNING', idle: '--' };
@@ -9,7 +9,6 @@ const Health = (() => {
     let running = new Set();
     let opened = new Set();
     let selected = new Set();   // ids de los elementos marcados
-    let confirming = null;      // 'check/acción' que espera el sí del usuario
     let applying = null;        // 'check/acción' en marcha
     let failures = {};          // id de check -> [{label, reason}] del último cambio
     let group = null;     // subpestaña elegida; null = todas
@@ -45,7 +44,6 @@ const Health = (() => {
         results = {};
         failures = {};
         selected.clear();
-        confirming = null;
         checks.forEach(c => running.add(c.id));
         renderizar();
         // Cada comprobación aparece en cuanto termina: Windows Update puede tardar minutos
@@ -93,6 +91,55 @@ const Health = (() => {
         return line;
     }
 
+    // Interruptor: cambia al momento. Encendido = la acción disponible es apagarlo.
+    function renderSwitch(check, action, item) {
+        const line = renderItem(item);
+        const on = item.action === 'off';
+        const btn = el('button', 'health-switch' + (on ? ' on' : ''));
+        btn.setAttribute('role', 'switch');
+        btn.setAttribute('aria-checked', on);
+        btn.setAttribute('aria-label', item.label);
+        btn.title = on ? 'Starts with Windows' : 'Off';
+        btn.disabled = !!applying;
+        btn.onclick = () => apply(check, action, [item]);
+        line.classList.toggle('off', !on);
+        line.appendChild(btn);
+        return line;
+    }
+
+    // Ventana centrada con lo que se va a hacer. Esc o Cancel = no.
+    function confirmBox(action, items, amount) {
+        const box = document.getElementById('confirmBox');
+        document.getElementById('confirmTitle').textContent = action.label + '?';
+        document.getElementById('confirmText').textContent = action.confirm;
+        document.getElementById('confirmYes').textContent = 'Yes, move (' + amount + ')';
+        const list = document.getElementById('confirmList');
+        list.innerHTML = '';
+        items.forEach(i => {
+            const line = el('div', 'health-item');
+            line.appendChild(el('span', 'health-label', i.label));
+            line.appendChild(el('span', 'health-value', i.value));
+            list.appendChild(line);
+        });
+        return new Promise(resolve => {
+            box.returnValue = '';
+            box.onclose = () => resolve(box.returnValue === 'yes');
+            document.getElementById('confirmYes').onclick = () => box.close('yes');
+            document.getElementById('confirmNo').onclick = () => box.close('');
+            box.showModal();
+        });
+    }
+
+    // Qué carpetas y archivos hay dentro de un grupo
+    function renderDetails(item) {
+        const box = el('details', 'health-contents');
+        box.open = opened.has(item.id);
+        box.ontoggle = () => box.open ? opened.add(item.id) : opened.delete(item.id);
+        box.appendChild(el('summary', '', 'See what is inside'));
+        item.details.forEach(text => box.appendChild(el('div', '', text)));
+        return box;
+    }
+
     // Lista con casillas y su botón. Al pulsarlo no hace nada todavía: pide confirmación.
     function renderAction(parent, check, action, items) {
         if (!items.length) return;
@@ -109,51 +156,50 @@ const Health = (() => {
             all.onclick = () => {
                 const every = items.every(i => selected.has(i.id));
                 items.forEach(i => every ? selected.delete(i.id) : selected.add(i.id));
-                confirming = null;
                 render();
             };
             head.appendChild(all);
         }
         body.appendChild(head);
+        if (action.note) body.appendChild(el('p', '', action.note));
 
         function drawBar() {
             const chosen = items.filter(i => selected.has(i.id));
             const bytes = chosen.reduce((sum, i) => sum + (i.size || 0), 0);
             const amount = chosen.length + (bytes ? ', ' + humanSize(bytes) : '');
             bar.innerHTML = '';
-            const button = (text, primary, onclick) => {
-                const btn = el('button', 'btn-copy-path health-open' + (primary ? ' primary' : ''), text);
-                btn.disabled = !!applying || !chosen.length;
-                btn.onclick = onclick;
-                bar.appendChild(btn);
-            };
             if (applying === key) {
                 bar.appendChild(el('span', '', 'Working...'));
-            } else if (confirming === key && chosen.length) {
-                bar.appendChild(el('span', 'health-confirm', action.confirm));
-                button('Yes, ' + action.label.toLowerCase() + ' (' + amount + ')', true, () => apply(check, action, chosen));
-                button('Cancel', false, () => { confirming = null; drawBar(); });
-            } else {
-                button(action.label + (chosen.length ? ' (' + amount + ')' : ''), true, () => { confirming = key; drawBar(); });
+                return;
             }
+            const btn = el('button', 'btn-copy-path health-open primary', action.label + (chosen.length ? ' (' + amount + ')' : ''));
+            btn.disabled = !!applying || !chosen.length;
+            btn.onclick = async () => {
+                if (await confirmBox(action, chosen, amount)) apply(check, action, chosen);
+            };
+            bar.appendChild(btn);
         }
 
-        // Cambiar la selección anula una confirmación a medias
-        items.forEach(item => body.appendChild(renderItem(item, () => { confirming = null; drawBar(); })));
+        items.forEach(item => {
+            body.appendChild(renderItem(item, drawBar));
+            if (item.details) body.appendChild(renderDetails(item));
+        });
         drawBar();
         body.appendChild(bar);
     }
 
     async function apply(check, action, items) {
         applying = check.id + '/' + action.id;
-        confirming = null;
+        const order = results[check.id].items.map(i => i.id);
         render();
         try {
             const answer = await window.pywebview.api.aplicar_salud(check.id, action.id, items.map(i => i.id));
             results[check.id] = answer.result;
+            // Un interruptor no debe mover su fila de sitio al pulsarlo
+            if (action.switch) answer.result.items.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
             failures[check.id] = answer.failed;
         } catch (e) {
-            failures[check.id] = [{ label: action.label, reason: String(e) }];
+            failures[check.id] = [{ label: check.name, reason: String(e) }];
         }
         items.forEach(i => selected.delete(i.id));
         applying = null;
@@ -188,8 +234,13 @@ const Health = (() => {
         if (result.advice) body.appendChild(el('p', 'health-advice', result.advice));
         (failures[check.id] || []).forEach(f =>
             body.appendChild(el('p', 'health-failure', 'Not changed: ' + f.label + '. ' + f.reason + '.')));
-        check.actions.forEach(action => renderAction(body, check, action, result.items.filter(i => i.action === action.id)));
-        result.items.filter(i => !i.action).forEach(item => body.appendChild(renderItem(item)));
+        check.actions.filter(a => !a.switch).forEach(action =>
+            renderAction(body, check, action, result.items.filter(i => i.action === action.id)));
+        result.items.forEach(item => {
+            const action = check.actions.find(a => a.id === item.action);
+            if (!action) body.appendChild(renderItem(item));
+            else if (action.switch) body.appendChild(renderSwitch(check, action, item));
+        });
         const open = el('button', 'btn-copy-path health-open', 'Open ' + check.settings_label);
         open.onclick = () => window.pywebview.api.abrir_ajuste_salud(check.id);
         body.appendChild(open);

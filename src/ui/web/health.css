@@ -252,13 +252,146 @@ label.health-item.flag {
     cursor: default;
 }
 
-.health-confirm {
-    flex: 1 0 100%;
-    color: #fff;
-}
-
 .health-body .health-failure {
     color: #fff;
     border-left: 3px solid #fff;
     padding-left: 8px;
+}
+
+.health-contents {
+    padding: 0 0 6px 30px;
+    font-size: 0.65rem;
+    color: #8f8f8f;
+    overflow-wrap: anywhere;
+}
+
+.health-check .health-contents summary {
+    display: inline;
+    padding: 0;
+    font-size: inherit;
+    color: var(--accent);
+}
+
+/* --- INTERRUPTOR DE PROGRAMAS DE INICIO --- */
+.health-item.off .health-label {
+    color: #8f8f8f;
+}
+
+div.health-item {
+    align-items: center;
+}
+
+.health-switch {
+    flex: 0 0 36px;
+    height: 18px;
+    padding: 0;
+    position: relative;
+    background: #000;
+    border: 1px solid #777;
+    cursor: pointer;
+    transition: 0.15s;
+}
+
+.health-switch::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 12px;
+    height: 12px;
+    background: #999;
+    transition: 0.15s;
+}
+
+.health-switch.on {
+    background: var(--accent);
+    border-color: var(--accent);
+}
+
+.health-switch.on::after {
+    left: 20px;
+    background: #000;
+}
+
+.health-switch:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+}
+
+.health-switch:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+/* --- VENTANA DE CONFIRMACIÓN --- */
+.confirm-box {
+    width: min(480px, calc(100vw - 80px));
+    box-sizing: border-box;
+    padding: 34px 24px 24px;
+    background: #000;
+    color: #fff;
+    border: 2px solid var(--accent);
+    box-shadow: 0 0 45px rgba(0, 255, 0, 0.35);
+    font-family: var(--font-stack);
+    -webkit-app-region: no-drag;
+}
+
+.confirm-box::backdrop {
+    background: rgba(0, 0, 0, 0.8);
+}
+
+.confirm-tag {
+    position: absolute;
+    top: 0;
+    left: 0;
+    padding: 3px 10px;
+    background: var(--accent);
+    color: #000;
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 2px;
+}
+
+.confirm-title {
+    margin-bottom: 14px;
+    font-family: var(--font-display);
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+.confirm-list {
+    max-height: 190px;
+    overflow-y: auto;
+    padding-right: 6px;
+    font-size: 0.75rem;
+}
+
+.confirm-box p {
+    margin: 14px 0 20px;
+    font-size: 0.75rem;
+    line-height: 1.5;
+    color: #bbb;
+}
+
+.confirm-buttons {
+    display: flex;
+    gap: 12px;
+}
+
+.confirm-buttons .btn-save {
+    flex: 1;
+    padding: 13px 8px;
+    font-size: 0.75rem;
+    letter-spacing: 1px;
+}
+
+.confirm-buttons .confirm-no {
+    color: #fff;
+    border-color: #777;
+}
+
+.confirm-buttons .confirm-no:hover {
+    background: #fff;
+    color: #000;
+    box-shadow: none;
 }

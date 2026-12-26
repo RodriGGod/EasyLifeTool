@@ -162,12 +162,12 @@ def startup(programs):
     if len(enabled) >= STARTUP_TIP:
         return _result("tip", summary,
                        "Each one makes sign-in slower and may keep using memory in the background.",
-                       "Turn off those you do not need right after signing in. You can still open them by hand.",
+                       "Switch off those you do not need right after signing in. You can still open them by hand.",
                        items)
     if missing:
         return _result("tip", summary + f", {len(missing)} no longer installed",
                        "The entry stayed behind after the program was removed. It is harmless.",
-                       "You can turn it off.", items)
+                       "You can switch it off.", items)
     return _result("ok", summary, items=items)
 
 
@@ -194,18 +194,12 @@ def disk(data):
 
 
 def _temp_item(place, group):
-    if group["kind"] == "loose":
-        label = "Loose files"
-        hint = _plural(group["count"], "file")
-    elif group["kind"] == "small":
-        label = "Small folders"
-        hint = _plural(group["count"], "folder") + " under 1 MB each"
-    else:
-        label = group["name"]
-        hint = ""
-    unchanged = f"Unchanged for {_plural(group['days'], 'day')}"
-    return _item(label, human_size(group["size"]), hint=", ".join(filter(None, [place, hint, unchanged])),
-                 id=group["id"], action="delete", size=group["size"])
+    count = f"{_plural(group['count'], 'item')}, unchanged for {_plural(group['days'], 'day')} or more"
+    details = [f"{e['name']} ({human_size(e['size'])})" for e in group["entries"]]
+    if group["count"] > len(details):
+        details.append(f"...and {group['count'] - len(details)} more")
+    return _item(group["label"], human_size(group["size"]), hint=f"{group['effect']} {place}: {count}.",
+                 id=group["id"], action=group["level"], size=group["size"], details=details)
 
 
 def temp(data):
@@ -216,7 +210,8 @@ def temp(data):
 
     items = [_temp_item(p["name"], g) for p in readable for g in p["groups"]]
     items.sort(key=lambda i: -i["size"])
-    total = sum(i["size"] for i in items)
+    # Only what is known to be safe counts as something to clean
+    total = sum(i["size"] for i in items if i["action"] == "safe")
     for p in places:
         if p["groups"] is None:
             items.append(_item(p["name"], "not readable", hint="Needs administrator: clean it from Storage"))
@@ -224,10 +219,10 @@ def temp(data):
             items.append(_item(p["name"], human_size(p["recent_size"]),
                                hint="Changed in the last 7 days, may be in use: not offered"))
     if trash:
-        items.append(_item("Recycle Bin", human_size(trash), hint="Look inside before emptying it"))
+        items.append(_item("Recycle Bin", human_size(trash), hint="It takes up space until you empty it. Look inside first"))
 
     if total >= TEMP_TIP:
-        return _result("tip", f"{human_size(total)} of old temporary files",
-                       "Temporary files unchanged for a week are rarely needed again.",
-                       "Select what you want to delete.", items)
+        return _result("tip", f"{human_size(total)} safe to remove",
+                       "Leftovers unchanged for a week. Removing them does not uninstall or change any program.",
+                       "Start with \"Safe to remove\" and leave the rest if you are not sure.", items)
     return _result("ok", "Little to clean" + (f" ({human_size(total)})" if total >= MB else ""), items=items)

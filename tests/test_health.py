@@ -1,11 +1,12 @@
 import os
+import shutil
 import sys
 import time
 
 import pytest
 
 from modules import health
-from modules.health import collectors, rules, startup, temp_files
+from modules.health import collectors, rules, startup, temp_files, temp_identify
 
 GB = rules.GB
 VALID_STATUS = {"ok", "tip", "warn", "unknown"}
@@ -108,8 +109,9 @@ def test_disk():
     assert status(150 * GB, 2000 * GB, False) == "ok"    # 7%, but plenty
 
 
-def _group(name, size):
-    return {"id": "user|" + name, "name": name, "size": size, "count": 1, "days": 9, "kind": "folder"}
+def _group(label, size, level="safe"):
+    return {"id": f"user|{level}|{label}", "level": level, "label": label, "effect": "e.", "size": size,
+            "days": 9, "count": 3, "entries": [{"name": "x", "size": size}]}
 
 
 def test_temp():
@@ -118,10 +120,42 @@ def test_temp():
 
     assert run([_group("a", 100)])["status"] == "ok"
     assert run(None)["status"] == "unknown"
-    result = run([_group("a", GB // 2), _group("b", GB)], recent=5 * GB, trash=9 * GB)
+    assert run([_group("a", 9 * GB, "unknown"), _group("b", 9 * GB, "review")])["status"] == "ok"  # never pushed
+    result = run([_group("a", GB // 2), _group("b", GB), _group("c", GB, "unknown")], recent=5 * GB, trash=9 * GB)
     assert result["status"] == "tip"
-    assert result["summary"].startswith("1.5 GB")   # only what can be deleted from here
-    assert [i.get("id") for i in result["items"]] == ["user|b", "user|a", None, None]
+    assert result["summary"].startswith("1.5 GB")
+    assert [i.get("action") for i in result["items"]] == ["safe", "unknown", "safe", None, None]
+    assert result["items"][0]["details"][-1] == "...and 2 more"
+
+
+def _identify(name, extensions=(".dat",), is_dir=True, files=1, companies=()):
+    entry = {"name": name, "is_dir": is_dir, "files": files, "size": 1, "extensions": set(extensions),
+             "programs": list(companies)}
+    return temp_identify.identify(entry, company_of=lambda path: path)
+
+
+@pytest.mark.parametrize("args, level", [
+    (dict(name="_MEI161082"), "safe"),
+    (dict(name="nsk4F2A.tmp"), "safe"),
+    (dict(name="is-A1B2C.tmp"), "safe"),
+    (dict(name="{00217BE3-0CD2-4325-8BA1-6CBC0F50388A}", files=0, extensions=()), "safe"),
+    (dict(name="x.log", is_dir=False, extensions=(".log",)), "safe"),
+    (dict(name="7zO4A1B"), "review"),
+    (dict(name="_MEI161082", extensions=(".docx", ".dll")), "review"),    # personal files win over the name
+    (dict(name="setup.exe", is_dir=False, extensions=(".exe",)), "review"),
+    (dict(name="{00217BE3-0CD2-4325-8BA1-6CBC0F50388A}"), "unknown"),
+    (dict(name="MyThing"), "unknown"),
+    (dict(name="data", is_dir=False, extensions=("",)), "unknown"),
+])
+def test_identify_level(args, level):
+    assert _identify(**args)["level"] == level
+
+
+def test_identify_by_company():
+    found = _identify("{00217BE3-0CD2-4325-8BA1-6CBC0F50388A}", (".exe", ".dll"),
+                      companies=["Microsoft Corporation", "NVIDIA Corporation"])
+    assert found["level"] == "review"
+    assert "NVIDIA" in found["label"]
 
 
 # --- Collectors that run on any OS ---
@@ -179,26 +213,44 @@ def temp_root(tmp_path, monkeypatch):
     return root
 
 
-def test_temp_groups_offer_only_what_is_old(temp_root):
+def _ids(temp_root):
     groups = temp_files.group_entries("user", temp_files.list_entries(str(temp_root)))
-    assert {g["id"]: g["count"] for g in groups} == {"user|old": 1, "user|*small": 1, "user|*loose": 1}
+    return {g["id"]: sorted(e["name"] for e in g["entries"]) for g in groups}
+
+
+def test_temp_groups_offer_only_what_is_old(temp_root):
+    assert _ids(temp_root) == {
+        "user|unknown|old": ["old"], "user|unknown|tiny": ["tiny"],
+        "user|safe|Loose logs and .tmp files": ["loose.tmp"],
+    }
     assert temp_files.list_entries(str(temp_root / "missing")) is None
 
 
-def test_delete_only_what_was_chosen(temp_root):
-    assert temp_files.delete(["user|old"]) == []
-    assert sorted(p.name for p in temp_root.iterdir()) == ["loose.tmp", "mixed", "new.tmp", "tiny"]
+@pytest.fixture
+def recycled(monkeypatch):
+    """Stand-in for the Recycle Bin: remember the paths, remove them from disk."""
+    paths = []
+
+    def recycle(chosen):
+        for path in chosen:
+            paths.append(os.path.basename(path))
+            shutil.rmtree(path) if os.path.isdir(path) else os.remove(path)
+        return 0
+    monkeypatch.setattr(temp_files, "_recycle", recycle)
+    return paths
+
+
+def test_remove_only_what_was_chosen(temp_root, recycled):
+    assert temp_files.remove(["user|unknown|old", "user|safe|Loose logs and .tmp files"]) == []
+    assert sorted(recycled) == ["loose.tmp", "old"]
+    assert sorted(p.name for p in temp_root.iterdir()) == ["mixed", "new.tmp", "tiny"]
     assert (temp_root.parent / "outside" / "mine").exists()    # links are not followed
 
-    temp_files.delete(["user|*small", "user|*loose"])
-    assert sorted(p.name for p in temp_root.iterdir()) == ["mixed", "new.tmp"]
 
-
-def test_delete_ignores_recent_and_foreign_ids(temp_root):
-    before = sorted(p.name for p in temp_root.iterdir())
-    temp_files.delete(["user|mixed", "user|../outside", "windows|old", "user|new.tmp", str(temp_root)])
-    assert sorted(p.name for p in temp_root.iterdir()) == before
-    assert (temp_root.parent / "outside" / "mine").exists()
+def test_remove_ignores_recent_and_foreign_ids(temp_root, recycled):
+    temp_files.remove(["user|unknown|mixed", "user|safe|old", "user|unknown|../outside", "windows|unknown|old",
+                       str(temp_root)])
+    assert recycled == []
 
 
 def test_only_real_temp_folders_are_used(monkeypatch):
@@ -274,6 +326,22 @@ def test_real_startup_off_and_on(scope):
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows file locking")
 def test_real_folder_in_use_is_left_whole(temp_root):
     with open(temp_root / "old" / "sub" / "big", "rb"):
-        failed = temp_files.delete(["user|old"])
+        failed = temp_files.remove(["user|unknown|old"])
     assert [f["label"] for f in failed] == ["old"]
     assert (temp_root / "old" / "sub" / "big").exists()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="uses the real Recycle Bin")
+def test_real_recycle_bin(temp_root):
+    if not os.environ.get("CI"):
+        pytest.skip("would leave test files in your Recycle Bin")
+    before = temp_files._recycle_bin_size() or 0
+    assert temp_files.remove(["user|unknown|old", "user|unknown|tiny"]) == []
+    assert not (temp_root / "old").exists() and not (temp_root / "tiny").exists()
+    assert temp_files._recycle_bin_size() - before >= 2 * 1024 ** 2    # recycled, not destroyed
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="reads version data of a real program")
+def test_real_file_company():
+    assert "Microsoft" in temp_identify.file_company(os.path.join(os.environ["SystemRoot"], "explorer.exe"))
+    assert temp_identify.file_company(__file__) is None
