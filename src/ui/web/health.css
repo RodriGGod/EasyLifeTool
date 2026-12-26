@@ -179,3 +179,86 @@ body[data-section="health"] .cat-tab {
     padding: 6px 12px;
     color: #bbb;
 }
+
+/* --- ELEGIR Y CONFIRMAR CAMBIOS --- */
+label.health-item {
+    margin: 0;
+    align-items: center;
+    font-size: inherit;
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+    color: inherit;
+    cursor: pointer;
+}
+
+label.health-item.flag {
+    color: #fff;
+    font-weight: 700;
+}
+
+.health-item input[type="checkbox"] {
+    flex: 0 0 16px;
+    margin: 0;
+}
+
+.health-label {
+    flex: 1;
+    min-width: 0;
+}
+
+.health-hint {
+    display: block;
+    font-size: 0.65rem;
+    font-weight: 400;
+    color: #8f8f8f;
+}
+
+.health-link {
+    margin-left: 12px;
+    padding: 0;
+    background: none;
+    border: none;
+    color: var(--accent);
+    font-family: inherit;
+    font-size: inherit;
+    cursor: pointer;
+}
+
+.health-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    /* Siempre a la vista aunque la lista sea larga */
+    position: sticky;
+    bottom: 0;
+    padding: 8px 0;
+    background: #000;
+}
+
+.health-bar .health-open {
+    margin-top: 0;
+}
+
+.health-open.primary {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.health-open:disabled {
+    border-color: #333;
+    color: #666;
+    cursor: default;
+}
+
+.health-confirm {
+    flex: 1 0 100%;
+    color: #fff;
+}
+
+.health-body .health-failure {
+    color: #fff;
+    border-left: 3px solid #fff;
+    padding-left: 8px;
+}

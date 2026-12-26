@@ -19,6 +19,19 @@ DRIVE_TIP_RATIO = 0.10
 
 TEMP_TIP = 1 * GB
 STARTUP_TIP = 6                 # programs enabled at startup
+
+# Hints for well-known programs, by a piece of their name in lowercase
+STARTUP_HINTS = [
+    ("securityhealth", "Keep: Windows Security icon"),
+    ("rtkaud", "Keep: audio"),
+    ("realtek", "Keep: audio"),
+    ("synaptics", "Keep: touchpad"),
+    ("onedrive", "Keep if you use OneDrive: it syncs your files"),
+] + [(name, "Not needed at startup: open it when you use it") for name in (
+    "steam", "discord", "spotify", "epicgames", "eadm", "ealauncher", "ubisoft", "galaxyclient", "battle.net",
+    "riotclient", "teams", "skype", "zoom", "slack", "telegram", "whatsapp", "opera", "edgeautolaunch",
+    "googlechromeautolaunch", "brave", "adobe", "ccxprocess", "itunes", "utorrent", "qbittorrent",
+)]
 SIGNATURES_TIP_DAYS = 7
 SCAN_TIP_DAYS = 30
 _NEVER = 0xFFFFFFFF             # Defender reports "never scanned" like this
@@ -28,8 +41,9 @@ def _result(status, summary, why="", advice="", items=()):
     return {"status": status, "summary": summary, "why": why, "advice": advice, "items": list(items)}
 
 
-def _item(label, value="", flag=False):
-    return {"label": label, "value": value, "flag": flag}
+def _item(label, value="", flag=False, hint="", **selectable):
+    """`selectable`: id, action and size (bytes), for items the user can act on."""
+    return {"label": label, "value": value, "flag": flag, "hint": hint, **selectable}
 
 
 def unknown(reason):
@@ -119,32 +133,39 @@ def updates(data):
     return _result("ok", "Windows is up to date", items=items)
 
 
-def startup(data):
-    programs = data["programs"]
+def _startup_hint(program):
+    if program["missing"]:
+        return "Can be turned off: the program is gone"
+    name = program["name"].lower()
+    return next((hint for text, hint in STARTUP_HINTS if text in name), "")
+
+
+def startup(programs):
     enabled = [p for p in programs if p["enabled"]]
     missing = [p for p in enabled if p["missing"]]
     # Broken entries first, then the ones using most memory
-    enabled.sort(key=lambda p: (not p["missing"], -(p["memory_mb"] or 0), p["name"].lower()))
+    programs = sorted(programs, key=lambda p: (not p["missing"], -(p["memory_mb"] or 0), p["name"].lower()))
 
-    def value(program):
-        if program["missing"]:
-            return "file not found"
-        if program["memory_mb"]:
-            return f"{program['memory_mb']:.0f} MB in use"
-        return ""
+    items = []
+    for p in programs:
+        value = "file not found" if p["missing"] else f"{p['memory_mb']:.0f} MB in use" if p["memory_mb"] else ""
+        if p["own"]:
+            items.append(_item(p["name"], value, hint="EZLife's own hotkeys: change it in Default apps"))
+        else:
+            items.append(_item(p["name"], value, p["missing"] and p["enabled"],
+                               _startup_hint(p) if p["enabled"] else "",
+                               id=p["id"], action="off" if p["enabled"] else "on"))
 
-    items = [_item(p["name"], value(p), p["missing"]) for p in enabled]
     summary = _plural(len(enabled), "program") + (" starts" if len(enabled) == 1 else " start") + " with Windows"
     if len(enabled) >= STARTUP_TIP:
         return _result("tip", summary,
                        "Each one makes sign-in slower and may keep using memory in the background.",
-                       "Turn off in Startup apps those you do not need right after signing in. "
-                       "You can still open them by hand. Leave antivirus, audio and touchpad entries on.",
+                       "Turn off those you do not need right after signing in. You can still open them by hand.",
                        items)
     if missing:
         return _result("tip", summary + f", {len(missing)} no longer installed",
                        "The entry stayed behind after the program was removed. It is harmless.",
-                       "You can turn it off in Startup apps.", items)
+                       "You can turn it off.", items)
     return _result("ok", summary, items=items)
 
 
@@ -170,16 +191,41 @@ def disk(data):
     return _result("ok", "Enough free space", items=items)
 
 
+def _temp_item(place, group):
+    if group["kind"] == "loose":
+        label = "Loose files"
+        hint = _plural(group["count"], "file")
+    elif group["kind"] == "small":
+        label = "Small folders"
+        hint = _plural(group["count"], "folder") + " under 1 MB each"
+    else:
+        label = group["name"]
+        hint = ""
+    unchanged = f"Unchanged for {_plural(group['days'], 'day')}"
+    return _item(label, human_size(group["size"]), hint=", ".join(filter(None, [place, hint, unchanged])),
+                 id=group["id"], action="delete", size=group["size"])
+
+
 def temp(data):
-    places = data["places"]
-    readable = [p for p in places if p["size"] is not None]
+    places, trash = data["places"], data["recycle_bin"]
+    readable = [p for p in places if p["groups"] is not None]
     if not readable:
         return unknown("The temporary folders could not be read.")
-    total = sum(p["size"] for p in readable)
-    items = [_item(p["name"], "could not be read" if p["size"] is None else human_size(p["size"]))
-             for p in places]
+
+    items = [_temp_item(p["name"], g) for p in readable for g in p["groups"]]
+    items.sort(key=lambda i: -i["size"])
+    total = sum(i["size"] for i in items)
+    for p in places:
+        if p["groups"] is None:
+            items.append(_item(p["name"], "not readable", hint="Needs administrator: clean it from Storage"))
+        elif p["recent_size"]:
+            items.append(_item(p["name"], human_size(p["recent_size"]),
+                               hint="Changed in the last 7 days, may be in use: not offered"))
+    if trash:
+        items.append(_item("Recycle Bin", human_size(trash), hint="Look inside before emptying it"))
+
     if total >= TEMP_TIP:
-        return _result("tip", f"About {human_size(total)} could be freed",
+        return _result("tip", f"{human_size(total)} of old temporary files",
                        "Temporary files unchanged for a week are rarely needed again.",
-                       "Look inside the Recycle Bin first. Then use Temporary files in Storage to clean up.", items)
+                       "Select what you want to delete.", items)
     return _result("ok", "Little to clean" + (f" ({human_size(total)})" if total >= MB else ""), items=items)

@@ -1,16 +1,19 @@
 """
-PC health scan. READ ONLY: every check looks at the PC and explains what it
-found; nothing in this package changes, deletes or installs anything.
+PC health scan. Scanning is read only: every check looks at the PC and explains
+what it found. Changes happen only through run_action(), with the items the user
+selected and confirmed in the UI.
 
-collectors.py reads Windows, rules.py turns that data into a recommendation.
+collectors.py, startup.py and temp_files.py read Windows; rules.py turns that
+data into a recommendation.
 """
 from core.logger import get_logger
-from modules.health import collectors, rules
+from modules.health import collectors, rules, startup, temp_files
 
 _log = get_logger('health')
 
 # Order shown in the UI. `settings_uri` is the Windows page where the user can
-# act on the recommendation.
+# act on the recommendation. `actions` are the changes EZLife can make itself: each
+# item of the result that carries that action's id can be selected for it.
 CHECKS = [
     {
         "id": "antivirus", "group": "Security", "name": "Antivirus",
@@ -29,8 +32,20 @@ CHECKS = [
     },
     {
         "id": "startup", "group": "Optimization", "name": "Startup programs",
-        "collect": collectors.startup, "evaluate": rules.startup,
+        "collect": startup.list_programs, "evaluate": rules.startup,
         "settings_uri": "ms-settings:startupapps", "settings_label": "Startup apps",
+        "actions": [
+            {
+                "id": "off", "title": "Starts with Windows", "label": "Turn off selected",
+                "confirm": "They will no longer start with Windows. You can turn them on again here.",
+                "run": lambda ids: startup.set_enabled(ids, False),
+            },
+            {
+                "id": "on", "title": "Turned off", "label": "Turn on selected",
+                "confirm": "They will start with Windows again.",
+                "run": lambda ids: startup.set_enabled(ids, True),
+            },
+        ],
     },
     {
         "id": "disk", "group": "Optimization", "name": "Disk space",
@@ -39,8 +54,16 @@ CHECKS = [
     },
     {
         "id": "temp", "group": "Optimization", "name": "Temporary files",
-        "collect": collectors.temp, "evaluate": rules.temp,
+        "collect": temp_files.collect, "evaluate": rules.temp,
         "settings_uri": "ms-settings:storagesense", "settings_label": "Storage",
+        "actions": [
+            {
+                "id": "delete", "title": "Recommended to delete", "label": "Delete selected",
+                "confirm": "They are deleted for good, not sent to the Recycle Bin.",
+                "select_all": True,
+                "run": temp_files.delete,
+            },
+        ],
     },
 ]
 
@@ -48,7 +71,13 @@ CHECKS = [
 def list_checks():
     """What the UI needs to draw the list before scanning."""
     return [
-        {key: check[key] for key in ("id", "group", "name", "settings_label")}
+        {
+            **{key: check[key] for key in ("id", "group", "name", "settings_label")},
+            "actions": [
+                {key: value for key, value in action.items() if key != "run"}
+                for action in check.get("actions", [])
+            ],
+        }
         for check in CHECKS
     ]
 
@@ -75,6 +104,26 @@ def run_check(check_id):
         _log.exception(f"Error en la comprobación {check_id}")
         result = rules.unknown(str(e) or type(e).__name__)
     return {"id": check_id, **result}
+
+
+def run_action(check_id, action_id, ids):
+    """
+    Apply a change to the items the user selected and confirmed, then check again.
+
+    Returns:
+        dict: {"failed": [{"label", "reason"}], "result": the new check result}
+    """
+    for action in _get_check(check_id).get("actions", []):
+        if action["id"] == action_id:
+            break
+    else:
+        raise ValueError(f"Unknown action: {check_id}/{action_id}")
+    try:
+        failed = action["run"](ids)
+    except Exception as e:
+        _log.exception(f"Error en la acción {check_id}/{action_id}")
+        failed = [{"label": action["label"], "reason": str(e) or type(e).__name__}]
+    return {"failed": failed, "result": run_check(check_id)}
 
 
 def settings_uri(check_id):

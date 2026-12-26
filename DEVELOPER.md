@@ -21,8 +21,10 @@ src/
 │   ├── detector.py            # Finds installed apps per category
 │   ├── switcher.py            # CategoryModule: rotation + hotkey + tooltip
 │   ├── opener.py              # Opens a file with the category's current app
-│   ├── health/                # PC health scan (read only)
+│   ├── health/                # PC health scan
 │   │   ├── collectors.py      # Reads Windows, returns plain data
+│   │   ├── startup.py         # Startup programs: list, turn on/off
+│   │   ├── temp_files.py      # Temporary files by folder: measure, delete
 │   │   └── rules.py           # Data -> status + recommendation (pure functions)
 │   └── browser/
 │       ├── detector.py        # Browser detection (registry)
@@ -92,8 +94,21 @@ that entry. `tests/test_categories.py` checks the uniqueness rules.
 
 ## PC health scan
 
-Read only, by design: nothing in `modules/health/` changes the PC. The only
-action offered is opening the related Windows Settings page.
+Scanning is read only. Changes go through `run_action()`, with the ids of the
+items the user ticked and confirmed:
+
+- **Startup programs** are turned off like Task Manager does it, with a mark in
+  `StartupApproved`. The entry is never deleted, so it can be turned back on.
+  Machine-wide entries need administrator: `utils/elevation.py` starts a hidden
+  copy of `EZLife_Config` as administrator (`--set-startup`) that does only that,
+  with one Windows prompt for the whole selection. The result is read back from
+  the registry, not assumed.
+- **Temporary files** are deleted for good. Only what has not changed or been
+  created in the last 7 days is offered, and that is checked again when deleting.
+  A folder with something open is left whole. Ids are matched against a fresh
+  listing and never used as paths.
+
+Every change is written to `health.log`.
 
 | Check | Source |
 |---|---|
@@ -101,7 +116,7 @@ action offered is opening the related Windows Settings page.
 | Updates | Windows Update Agent search, drivers excluded |
 | Startup programs | `Run` keys and Startup folders, with the on/off state Task Manager stores in `StartupApproved`. Store apps and scheduled tasks are not listed |
 | Disk space | Fixed drives |
-| Temporary files | Files unchanged for 7 days in the user and Windows temp folders, plus the Recycle Bin |
+| Temporary files | Top-level folders of the user and Windows temp folders, plus the size of the Recycle Bin |
 
 To add a check: a collector that returns data or raises, a rule that returns
 `status` / `summary` / `why` / `advice` / `items`, and an entry in `CHECKS`

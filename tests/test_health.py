@@ -5,7 +5,7 @@ import time
 import pytest
 
 from modules import health
-from modules.health import collectors, rules
+from modules.health import collectors, rules, startup, temp_files
 
 GB = rules.GB
 VALID_STATUS = {"ok", "tip", "warn", "unknown"}
@@ -70,24 +70,32 @@ def test_updates():
     assert status([_update(optional=True), _update(definitions=True)]) == "ok"
 
 
-def _program(name, enabled=True, missing=False, memory_mb=None):
-    return {"name": name, "enabled": enabled, "missing": missing, "memory_mb": memory_mb}
+def _program(name, enabled=True, missing=False, memory_mb=None, own=False):
+    return {"id": "user|Run|" + name, "name": name, "enabled": enabled, "missing": missing,
+            "memory_mb": memory_mb, "own": own}
 
 
-def test_startup_counts_only_enabled_and_sorts_by_memory():
-    result = rules.startup({"programs": [
-        _program("off", enabled=False), _program("small", memory_mb=10), _program("big", memory_mb=300),
-    ]})
+def test_startup_counts_only_enabled_and_offers_the_right_action():
+    result = rules.startup([_program("off", enabled=False), _program("small", memory_mb=10), _program("big", memory_mb=300)])
     assert result["status"] == "ok"
     assert result["summary"] == "2 programs start with Windows"
-    assert [i["label"] for i in result["items"]] == ["big", "small"]
+    assert [(i["label"], i["action"]) for i in result["items"]] == [("big", "off"), ("small", "off"), ("off", "on")]
 
 
 def test_startup_tips():
-    assert rules.startup({"programs": [_program(str(n)) for n in range(6)]})["status"] == "tip"
-    broken = rules.startup({"programs": [_program("ok"), _program("gone", missing=True)]})
+    assert rules.startup([_program(str(n)) for n in range(6)])["status"] == "tip"
+    broken = rules.startup([_program("ok"), _program("gone", missing=True)])
     assert broken["status"] == "tip"
-    assert broken["items"][0] == {"label": "gone", "value": "file not found", "flag": True}
+    assert broken["items"][0]["label"] == "gone"
+    assert broken["items"][0]["flag"]
+
+
+def test_startup_hints_and_ezlife_itself_is_not_selectable():
+    items = rules.startup([_program("SecurityHealth"), _program("Steam"), _program("EZ", own=True)])["items"]
+    hints = {i["label"]: i for i in items}
+    assert hints["SecurityHealth"]["hint"].startswith("Keep")
+    assert hints["Steam"]["hint"].startswith("Not needed")
+    assert "id" not in hints["EZ"]
 
 
 def test_disk():
@@ -100,13 +108,20 @@ def test_disk():
     assert status(150 * GB, 2000 * GB, False) == "ok"    # 7%, but plenty
 
 
-def test_temp():
-    def run(*sizes):
-        return rules.temp({"places": [{"name": "p", "size": s} for s in sizes]})
+def _group(name, size):
+    return {"id": "user|" + name, "name": name, "size": size, "count": 1, "days": 9, "kind": "folder"}
 
-    assert run(100, None)["status"] == "ok"
-    assert run(GB, GB)["status"] == "tip"
-    assert run(None, None)["status"] == "unknown"
+
+def test_temp():
+    def run(groups, recent=0, trash=0):
+        return rules.temp({"places": [{"name": "p", "groups": groups, "recent_size": recent}], "recycle_bin": trash})
+
+    assert run([_group("a", 100)])["status"] == "ok"
+    assert run(None)["status"] == "unknown"
+    result = run([_group("a", GB // 2), _group("b", GB)], recent=5 * GB, trash=9 * GB)
+    assert result["status"] == "tip"
+    assert result["summary"].startswith("1.5 GB")   # only what can be deleted from here
+    assert [i.get("id") for i in result["items"]] == ["user|b", "user|a", None, None]
 
 
 # --- Collectors that run on any OS ---
@@ -118,34 +133,89 @@ def test_temp():
     ("something else", None),
 ])
 def test_command_exe(command, exe):
-    assert collectors.command_exe(command) == exe
+    assert startup.command_exe(command) == exe
 
 
 def test_startup_approved_values():
-    assert collectors.is_startup_enabled(None)
-    assert collectors.is_startup_enabled(bytes([2] + [0] * 11))
-    assert collectors.is_startup_enabled(bytes([6] + [0] * 11))
-    assert not collectors.is_startup_enabled(bytes([3] + [0] * 11))
-    assert not collectors.is_startup_enabled(bytes([7] + [0] * 11))
+    assert startup.is_enabled(None)
+    assert startup.is_enabled(bytes([2] + [0] * 11))
+    assert startup.is_enabled(bytes([6] + [0] * 11))
+    assert not startup.is_enabled(bytes([3] + [0] * 11))
+    assert not startup.is_enabled(bytes([7] + [0] * 11))
 
 
-def test_old_files_size_skips_recent_files_and_links(tmp_path):
-    temp = tmp_path / "temp"
-    (temp / "sub").mkdir(parents=True)
+def test_approved_value_round_trip():
+    assert startup.is_enabled(startup.approved_value(True))
+    off = startup.approved_value(False, now=0)
+    assert not startup.is_enabled(off)
+    assert len(off) == 12
+    assert int.from_bytes(off[4:], "little") == 116444736000000000   # 1970 as FILETIME
+
+
+@pytest.fixture
+def temp_root(tmp_path, monkeypatch):
+    """A fake TEMP with old and recent things, seen from a month in the future."""
+    root = tmp_path / "Temp"
     outside = tmp_path / "outside"
-    outside.mkdir()
-    old = time.time() - 30 * 86400
-    for path, size in ((temp / "a", 10), (temp / "sub" / "b", 5), (outside / "mine", 1000)):
-        path.write_bytes(b"x" * size)
-        os.utime(path, (old, old))
-    (temp / "recent").write_bytes(b"x" * 100)
+    for folder in (root / "old" / "sub", root / "mixed", root / "tiny", outside):
+        folder.mkdir(parents=True)
+    (root / "old" / "sub" / "big").write_bytes(b"x" * 2 * 1024 ** 2)
+    (root / "mixed" / "a").write_bytes(b"x" * 2 * 1024 ** 2)
+    (root / "mixed" / "new").write_bytes(b"x")
+    (root / "tiny" / "t").write_bytes(b"x")
+    (root / "loose.tmp").write_bytes(b"x")
+    (root / "new.tmp").write_bytes(b"x")
+    (outside / "mine").write_bytes(b"x")
     try:
-        (temp / "link").symlink_to(outside, target_is_directory=True)
+        (root / "old" / "link").symlink_to(outside, target_is_directory=True)
     except OSError:
         pass   # Windows without permission to create links
 
-    assert collectors.old_files_size(str(temp)) == 15
-    assert collectors.old_files_size(str(tmp_path / "missing")) is None
+    future = time.time() + 30 * 86400
+    for path in (root / "mixed" / "new", root / "new.tmp"):
+        os.utime(path, (future, future))
+    monkeypatch.setattr(temp_files.time, "time", lambda: future)
+    monkeypatch.setattr(temp_files, "_places", lambda: [("user", "Temp", str(root))])
+    return root
+
+
+def test_temp_groups_offer_only_what_is_old(temp_root):
+    groups = temp_files.group_entries("user", temp_files.list_entries(str(temp_root)))
+    assert {g["id"]: g["count"] for g in groups} == {"user|old": 1, "user|*small": 1, "user|*loose": 1}
+    assert temp_files.list_entries(str(temp_root / "missing")) is None
+
+
+def test_delete_only_what_was_chosen(temp_root):
+    assert temp_files.delete(["user|old"]) == []
+    assert sorted(p.name for p in temp_root.iterdir()) == ["loose.tmp", "mixed", "new.tmp", "tiny"]
+    assert (temp_root.parent / "outside" / "mine").exists()    # links are not followed
+
+    temp_files.delete(["user|*small", "user|*loose"])
+    assert sorted(p.name for p in temp_root.iterdir()) == ["mixed", "new.tmp"]
+
+
+def test_delete_ignores_recent_and_foreign_ids(temp_root):
+    before = sorted(p.name for p in temp_root.iterdir())
+    temp_files.delete(["user|mixed", "user|../outside", "windows|old", "user|new.tmp", str(temp_root)])
+    assert sorted(p.name for p in temp_root.iterdir()) == before
+    assert (temp_root.parent / "outside" / "mine").exists()
+
+
+def test_only_real_temp_folders_are_used(monkeypatch):
+    monkeypatch.setenv("SystemRoot", "/win")
+    monkeypatch.setenv("TEMP", "/home/me/Documents")
+    assert [p[0] for p in temp_files._places()] == ["windows"]
+
+
+def test_run_action_reports_and_rescans(monkeypatch):
+    check = next(c for c in health.CHECKS if c["id"] == "startup")
+    monkeypatch.setitem(check, "collect", lambda: [])
+    monkeypatch.setitem(check["actions"][0], "run", lambda ids: [{"label": i, "reason": "no"} for i in ids])
+    answer = health.run_action("startup", "off", ["x"])
+    assert answer["failed"] == [{"label": "x", "reason": "no"}]
+    assert answer["result"]["status"] == "ok"
+    with pytest.raises(ValueError):
+        health.run_action("disk", "delete", [])
 
 
 # --- The real thing ---
@@ -169,3 +239,41 @@ def test_real_antivirus_details():
     print(details)
     assert isinstance(details["products"], list)
     assert rules.antivirus({"health": "good", **details})["status"] in ("ok", "tip")
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="uses the real Windows registry")
+@pytest.mark.parametrize("scope", ["user", "machine"])
+def test_real_startup_off_and_on(scope):
+    """Turns a throwaway entry off and on. The machine one goes through elevation."""
+    import winreg
+    if scope == "machine" and not os.environ.get("CI"):
+        pytest.skip("would show an administrator prompt")
+    root, name = startup._root(scope), 'EZLife test "entry" & 100%'
+    program_id = f"{scope}|Run|{name}"
+
+    def enabled():
+        return {p["id"]: p["enabled"] for p in startup.list_programs()}[program_id]
+
+    with winreg.OpenKey(root, startup._RUN, 0, winreg.KEY_SET_VALUE) as key:
+        winreg.SetValueEx(key, name, 0, winreg.REG_SZ, "cmd.exe /c exit")
+    try:
+        assert enabled()
+        assert startup.set_enabled([program_id], False) == []
+        assert not enabled()
+        assert startup.set_enabled([program_id], True) == []
+        assert enabled()
+    finally:
+        for path in (startup._RUN, startup._APPROVED + "\\Run"):
+            try:
+                with winreg.OpenKey(root, path, 0, winreg.KEY_SET_VALUE) as key:
+                    winreg.DeleteValue(key, name)
+            except FileNotFoundError:
+                pass
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows file locking")
+def test_real_folder_in_use_is_left_whole(temp_root):
+    with open(temp_root / "old" / "sub" / "big", "rb"):
+        failed = temp_files.delete(["user|old"])
+    assert [f["label"] for f in failed] == ["old"]
+    assert (temp_root / "old" / "sub" / "big").exists()

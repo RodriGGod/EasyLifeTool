@@ -2,16 +2,23 @@
 EZLife Tool - Configuration GUI Entry Point
 Launches the PyWebview configuration interface.
 """
-import webview
 import os
+import sys
 from core.paths import get_web_dir
 from core.logger import get_logger
+from modules.health import startup
 from ui.api import ConfigAPI
 
 log = get_logger('config')
 
 
 def main():
+    # Copia elevada y sin ventana: solo cambia programas de inicio y termina
+    if len(sys.argv) > 2 and sys.argv[1] == startup.ELEVATED_ARG:
+        startup.set_machine_enabled(sys.argv[2:])
+        return
+
+    import webview
     api = ConfigAPI()
 
     html_file = os.path.join(get_web_dir(), 'index.html')
