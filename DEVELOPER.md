@@ -112,6 +112,13 @@ Keep messages factual: a measured value and its reason. No scores and no
 inflated counts (Microsoft classifies tools that exaggerate PC problems as
 unwanted software).
 
+## UI navigation
+
+The top bar lists the sections (`SECCIONES` in `ui/web/index.html`); the left
+column shows the sub-tabs of the active one. A section without `subtabs` is
+drawn disabled, marked "Soon". To add one: give it `subtabs()`, draw its panel
+in `renderizar()`, and show it from CSS with `body[data-section="<id>"]`.
+
 ## Building
 
 ### Development Mode

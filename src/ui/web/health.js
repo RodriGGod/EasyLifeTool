@@ -1,5 +1,5 @@
 // Sección HEALTH: escaneo de salud del PC. Solo lee y recomienda.
-// index.html llama a Health.addTab() cada vez que redibuja las pestañas.
+// index.html pide las subpestañas con Health.subtabs() y repinta con Health.render().
 const Health = (() => {
     const STATUS_LABEL = { ok: 'OK', tip: 'TIP', warn: 'REVIEW', unknown: 'N/A', running: 'SCANNING', idle: '--' };
 
@@ -7,7 +7,7 @@ const Health = (() => {
     let results = {};     // id -> resultado de Python
     let running = new Set();
     let opened = new Set();
-    let visible = false;
+    let group = null;     // subpestaña elegida; null = todas
 
     function el(tag, className, text) {
         const node = document.createElement(tag);
@@ -16,32 +16,30 @@ const Health = (() => {
         return node;
     }
 
-    function addTab(tabs) {
-        const btn = el('button', 'cat-tab health-tab' + (visible ? ' active' : ''), 'Health');
-        btn.onclick = show;
-        tabs.appendChild(btn);
+    async function load() {
+        checks = await window.pywebview.api.get_salud_checks();
     }
 
-    async function show() {
-        visible = true;
-        document.body.classList.add('view-health');
-        renderizar();   // de index.html: repinta las pestañas
-        if (!checks.length) {
-            checks = await window.pywebview.api.get_salud_checks();
-        }
-        render();
+    // Subpestañas: todo junto, y una por grupo. Se marca la que tiene algo que revisar.
+    function subtabs() {
+        const groups = [...new Set(checks.map(c => c.group))];
+        return [null, ...groups].map(g => ({
+            label: g || 'Overview',
+            active: g === group,
+            marked: checksIn(g).some(c => results[c.id] && results[c.id].status === 'warn'),
+            select: () => { group = g; },
+        }));
     }
 
-    function hide() {
-        visible = false;
-        document.body.classList.remove('view-health');
+    function checksIn(g) {
+        return checks.filter(c => !g || c.group === g);
     }
 
     async function scan() {
         if (running.size) return;
         results = {};
         checks.forEach(c => running.add(c.id));
-        render();
+        renderizar();
         // Cada comprobación aparece en cuanto termina: Windows Update puede tardar minutos
         await Promise.all(checks.map(async c => {
             try {
@@ -50,14 +48,15 @@ const Health = (() => {
                 results[c.id] = { status: 'unknown', summary: 'Could not be checked', why: String(e), advice: '', items: [] };
             }
             running.delete(c.id);
-            render();
+            renderizar();
         }));
     }
 
     function headline() {
-        const done = Object.values(results);
-        if (running.size) return 'Scanning... ' + done.length + ' of ' + checks.length + ' done';
-        if (!done.length) return 'Security and optimization scan';
+        const shown = checksIn(group);
+        const done = shown.map(c => results[c.id]).filter(Boolean);
+        if (shown.some(c => running.has(c.id))) return 'Scanning... ' + done.length + ' of ' + shown.length + ' done';
+        if (!done.length) return group ? group + ' scan' : 'Security and optimization scan';
         const count = status => done.filter(r => r.status === status).length;
         const parts = [];
         if (count('warn')) parts.push(count('warn') + ' to review');
@@ -109,16 +108,16 @@ const Health = (() => {
         const list = document.getElementById('healthList');
         const scroll = list.scrollTop;
         list.innerHTML = '';
-        let group = null;
-        checks.forEach(check => {
-            if (check.group !== group) {
-                group = check.group;
-                list.appendChild(el('div', 'health-group', group));
+        let title = null;
+        checksIn(group).forEach(check => {
+            if (check.group !== title) {
+                title = check.group;
+                list.appendChild(el('div', 'health-group', title));
             }
             list.appendChild(renderCheck(check));
         });
         list.scrollTop = scroll;
     }
 
-    return { addTab, hide, scan, isVisible: () => visible };
+    return { load, subtabs, render, scan };
 })();

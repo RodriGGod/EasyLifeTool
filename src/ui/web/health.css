@@ -3,19 +3,19 @@
     display: none;
 }
 
-.view-health .module-row,
-.view-health .bottom-row {
+body[data-section="health"] .module-row,
+body[data-section="health"] .bottom-row {
     display: none;
 }
 
-.view-health .health-panel {
+body[data-section="health"] .health-panel {
     display: flex;
     flex-direction: column;
     flex: 1;
     min-width: 0;
     box-sizing: border-box;
     /* Lo que queda entre la cabecera y la línea de telemetría */
-    height: calc(100vh - 235px);
+    height: calc(100vh - 275px);
     min-height: 230px;
     background: var(--card-bg);
     border: 1px solid #333;
@@ -23,14 +23,9 @@
     -webkit-app-region: no-drag;
 }
 
-.view-health .cat-tabs {
-    align-self: flex-start;
-    height: 285px;
-}
-
-/* Separada de las categorías de atajos: es otra sección */
-.health-tab {
-    margin-top: 8px;
+/* Pocas subpestañas: no se estiran hasta el alto del panel */
+body[data-section="health"] .cat-tab {
+    flex: 0 0 36px;
 }
 
 .health-head {
