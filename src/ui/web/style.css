@@ -730,28 +730,37 @@ h1.glitch::after {
     animation: pulse 1.2s infinite;
 }
 
-/* --- PESTAÑAS DE CATEGORÍA --- */
+/* --- PESTAÑAS DE CATEGORÍA (columna a la izquierda de la tarjeta) --- */
 h4 {
     margin-bottom: 14px;
     padding-bottom: 14px;
 }
 
-.cat-tabs {
+.cat-layout {
     display: flex;
-    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 10px;
+}
+
+.cat-tabs {
+    flex: 0 0 118px;
+    display: flex;
+    flex-direction: column;
     gap: 6px;
-    margin-bottom: 12px;
 }
 
 .cat-tab {
+    flex: 1;
     background: #000;
     border: 1px solid #333;
+    border-left: 3px solid #333;
     color: var(--text-muted);
-    padding: 6px 12px;
+    padding: 6px 10px;
     font-family: inherit;
     font-size: 0.7rem;
     letter-spacing: 1px;
     text-transform: uppercase;
+    text-align: left;
     cursor: pointer;
     transition: 0.2s;
 }
@@ -764,7 +773,7 @@ h4 {
 /* Categoría con al menos una app elegida */
 .cat-tab.in-use {
     color: var(--text-main);
-    border-bottom-color: var(--accent);
+    border-left-color: var(--accent);
 }
 
 .cat-tab.active {
@@ -773,13 +782,74 @@ h4 {
     border-color: var(--accent);
 }
 
+/* La tarjeta ocupa el resto y se compacta para caber junto a las pestañas */
+.cat-layout .module-row {
+    flex: 1;
+    min-width: 0;
+    min-height: 230px;
+    padding: 25px 20px;
+    gap: 20px;
+}
+
+.cat-layout .module-content {
+    gap: 20px;
+    min-width: 0;
+}
+
+.cat-layout .col-list {
+    padding-left: 20px;
+    min-width: 0;
+}
+
+/* Panel de información: el texto y los botones nunca se cortan */
+.cat-layout .module-info {
+    flex: 0 0 132px;
+    padding-right: 14px;
+    overflow-wrap: anywhere;
+}
+
+.cat-layout .module-info .btn-manual,
+.cat-layout .module-info .btn-copy-path {
+    white-space: normal;
+    width: 100%;
+}
+
 #catExts {
     max-height: 48px;
     overflow-y: auto;
     word-spacing: 4px;
 }
 
-/* Misma altura de tarjeta en todas las pestañas */
-.module-row {
-    min-height: 200px;
+/* El atajo completo debe leerse aunque sea largo (p. ej. ctrl+shift+k) */
+.cat-layout .col-shortcut {
+    flex: 1.3;
+    min-width: 0;
+}
+
+.cat-layout .col-list {
+    flex: 1.3;
+}
+
+.cat-layout .input-wrapper {
+    gap: 6px;
+}
+
+.cat-layout #atajoInput {
+    font-size: 0.8rem;
+    padding: 12px 4px;
+    min-width: 0;
+}
+
+.cat-layout .btn-record {
+    flex: 0 0 36px;
+    width: 36px;
+}
+
+/* Nombres largos: se parten en dos líneas alineadas, sin meterse bajo la casilla */
+.cat-layout .list-item input[type="checkbox"] {
+    flex: 0 0 16px;
+}
+
+.cat-layout .list-item label span {
+    display: block;
 }
