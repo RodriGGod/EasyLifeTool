@@ -5,6 +5,8 @@ Detects installed web browsers from Windows Registry and common installation pat
 import winreg
 import os
 
+from modules.categories import is_valid_target_path
+
 
 def detect_browsers():
     """
@@ -36,7 +38,8 @@ def detect_browsers():
                         val, _ = winreg.QueryValueEx(cmd_key, "")
                         exe_path = val.replace('"', '').strip()
                         
-                        if os.path.exists(exe_path) and exe_path not in rutas_vistas:
+                        # is_valid_target_path also skips EZLife's own browser entry
+                        if is_valid_target_path(exe_path) and exe_path not in rutas_vistas:
                             display_name = name
                             # Normalize common browser names
                             if "Opera GX" in name or "OperaGX" in exe_path:

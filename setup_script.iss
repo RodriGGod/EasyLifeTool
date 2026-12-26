@@ -47,7 +47,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Name: "autostart"; Description: "Ejecutar controlador al inicio de Windows"; GroupDescription: "Opciones adicionales:"
 
 [Files]
-; Build onedir combinado: copia los 3 exe + _internal compartido desde src\dist\EZLife
+; Build onedir combinado: copia los 4 exe + _internal compartido desde src\dist\EZLife
 Source: "src\dist\EZLife\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs restartreplace
 ; Incluir el icono en la instalación
 Source: "src\resources\EZlifeLogo.ico"; DestDir: "{app}"; Flags: ignoreversion
@@ -61,7 +61,7 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilen
 
 [Registry]
 ; REGISTRO DEL NAVEGADOR PARA WINDOWS
-Root: HKLM; Subkey: "SOFTWARE\Clients\StartMenuInternet\EZLifeTool"; ValueType: string; ValueName: ""; ValueData: "EZLife Tool"
+Root: HKLM; Subkey: "SOFTWARE\Clients\StartMenuInternet\EZLifeTool"; ValueType: string; ValueName: ""; ValueData: "EZLife Tool"; Flags: uninsdeletekey
 Root: HKLM; Subkey: "SOFTWARE\Clients\StartMenuInternet\EZLifeTool\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "EZLife Tool - Context Switching"
 Root: HKLM; Subkey: "SOFTWARE\Clients\StartMenuInternet\EZLifeTool\Capabilities"; ValueType: string; ValueName: "ApplicationIcon"; ValueData: "{app}\EZbrowserLogo.ico"
 Root: HKLM; Subkey: "SOFTWARE\Clients\StartMenuInternet\EZLifeTool\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "EZLife Tool"
@@ -73,12 +73,12 @@ Root: HKLM; Subkey: "SOFTWARE\Clients\StartMenuInternet\EZLifeTool\Capabilities\
 
 ; Comandos de ejecución
 Root: HKLM; Subkey: "SOFTWARE\Clients\StartMenuInternet\EZLifeTool\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyBrowserExe}"" ""%1"""
-Root: HKLM; Subkey: "SOFTWARE\Classes\EZLifeToolHTML"; ValueType: string; ValueName: ""; ValueData: "EZLife Tool Link"
+Root: HKLM; Subkey: "SOFTWARE\Classes\EZLifeToolHTML"; ValueType: string; ValueName: ""; ValueData: "EZLife Tool Link"; Flags: uninsdeletekey
 Root: HKLM; Subkey: "SOFTWARE\Classes\EZLifeToolHTML\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\EZbrowserLogo.ico"
 Root: HKLM; Subkey: "SOFTWARE\Classes\EZLifeToolHTML\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyBrowserExe}"" ""%1"""
 
 ; Registrar App
-Root: HKLM; Subkey: "SOFTWARE\RegisteredApplications"; ValueType: string; ValueName: "EZLifeTool"; ValueData: "SOFTWARE\Clients\StartMenuInternet\EZLifeTool\Capabilities"
+Root: HKLM; Subkey: "SOFTWARE\RegisteredApplications"; ValueType: string; ValueName: "EZLifeTool"; ValueData: "SOFTWARE\Clients\StartMenuInternet\EZLifeTool\Capabilities"; Flags: uninsdeletevalue
 
 [Run]
 ; Ejecutar controlador en segundo plano después de la instalación
@@ -88,9 +88,13 @@ Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChang
 
 [Registry]
 ; Ejecutar controlador.exe al inicio de Windows (si el usuario marcó la opción)
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "EZLifeController"; ValueData: """{app}\controlador.exe"""; Tasks: autostart
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "EZLifeController"; ValueData: """{app}\controlador.exe"""; Flags: uninsdeletevalue; Tasks: autostart
 
 [UninstallRun]
+; Quitar del registro (HKCU) los tipos de archivo que EZLife registro al guardar.
+; Va antes de borrar los .exe: es el propio EZLife_Open.exe quien lo limpia.
+Filename: "{app}\EZLife_Open.exe"; Parameters: "--unregister"; Flags: runhidden; RunOnceId: "UnregisterFileTypes"
 ; Matar el controlador en segundo plano para liberar los .exe antes de borrarlos
 Filename: "{sys}\taskkill.exe"; Parameters: "/f /im controlador.exe"; Flags: runhidden; RunOnceId: "KillController"
 Filename: "{sys}\taskkill.exe"; Parameters: "/f /im EZLife_Browser.exe"; Flags: runhidden; RunOnceId: "KillBrowser"
+Filename: "{sys}\taskkill.exe"; Parameters: "/f /im EZLife_Open.exe"; Flags: runhidden; RunOnceId: "KillOpener"

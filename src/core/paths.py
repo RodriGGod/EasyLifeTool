@@ -81,6 +81,7 @@ def get_executable_path(name):
         'proxy': 'EZLife_Browser',
         'browser': 'EZLife_Browser',
         'daemon': 'controlador',
+        'open_file': 'EZLife_Open',
     }
     
     # Use mapped name if available

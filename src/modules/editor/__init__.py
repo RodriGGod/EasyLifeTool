@@ -1,1 +1,0 @@
-# Code editor switching module

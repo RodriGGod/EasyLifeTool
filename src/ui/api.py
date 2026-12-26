@@ -6,13 +6,15 @@ import keyboard
 import tkinter as tk
 from tkinter import filedialog
 import os
-import subprocess
 
 from core.config import get_config
 from core.logger import get_logger
 from core.registry import RegistryManager
+from core import file_assoc
 from core.paths import get_executable_path
-from modules.browser.detector import detect_browsers
+from modules.categories import CATEGORIES, get_category
+from modules.detector import detect_targets
+from ui.validation import build_updates
 from utils.process import restart_process
 
 _log = get_logger('config')
@@ -52,27 +54,46 @@ class ConfigAPI:
     def get_data_inicial(self):
         """
         Get initial data for the UI.
-        
+
         Returns:
-            dict: Configuration data, detected browsers, browser path, and autostart status
+            dict: One entry per category (settings + detected apps), browser
+                  proxy path, and autostart status
         """
         self.config.load()
-        
+
         # Get browser proxy path
         browser_path = get_executable_path("proxy")
         if not os.path.exists(browser_path):
             browser_path = "EZLife_Browser.exe not found (Build it first!)"
-        
+
         # Check autostart status
         autostart_status = RegistryManager.check_autostart_status()
-        
+
+        categorias = []
+        for cat in CATEGORIES:
+            ajustes = self.config.get_category(cat["id"])
+            try:
+                detectados = detect_targets(cat["id"])
+            except Exception:
+                _log.exception(f"Error detectando apps de {cat['id']}")
+                detectados = []
+            categorias.append({
+                "id": cat["id"],
+                "nombre": cat["nombre"],
+                "descripcion": cat["descripcion"],
+                "kind": cat["kind"],
+                "extensiones": cat["extensiones"],
+                "atajo": ajustes["atajo"],
+                "activos": ajustes["activos"],
+                "sistema": detectados,
+            })
+
         return {
-            "config": self.config.data,
-            "sistema": detect_browsers(),
+            "categorias": categorias,
             "browserPath": browser_path,
             "autostartEnabled": autostart_status.get("enabled", False)
         }
-    
+
     def grabar_atajo(self):
         """
         Record a keyboard shortcut.
@@ -101,40 +122,59 @@ class ConfigAPI:
             return {"nombre": nombre, "ruta": ruta}
         return None
     
-    def guardar_configuracion(self, atajo, lista_activos):
+    def guardar_configuracion(self, categorias):
         """
-        Save configuration and restart the daemon.
-        
+        Save every category and restart the daemon.
+
         Args:
-            atajo: Hotkey string
-            lista_activos: List of active browsers
-        
+            categorias: {cat_id: {"atajo": str, "activos": [{"nombre", "ruta"}]}}
+
         Returns:
-            bool: True if successful
+            dict: {"ok": bool, "error": str (only when not ok)}
         """
-        data = {
-            "atajo": atajo,
-            "navegadores_activos": lista_activos,
-            "indice_actual": 0
-        }
-        
         try:
-            if self.config.save(data):
-                restart_process("controlador")
-                return True
-            return False
+            updates, error = build_updates(categorias)
+            if error:
+                return {"ok": False, "error": error}
+
+            self.config.load()
+            if not self.config.update_categories(updates):
+                return {"ok": False, "error": "COULD NOT WRITE CONFIG FILE"}
+
+            # Make the file categories in use selectable in Windows "Default apps".
+            for cat_id, ajustes in updates.items():
+                cat = get_category(cat_id)
+                if cat["kind"] == "file" and ajustes["activos"]:
+                    try:
+                        file_assoc.register_category(cat)
+                    except Exception:
+                        _log.exception(f"Error registrando {cat_id} en Windows")
+
+            restart_process("controlador")
+            return {"ok": True}
         except Exception as e:
             _log.exception(f"Error guardando configuración: {e}")
-            return False
-    
+            return {"ok": False, "error": str(e)}
+
     def cerrar_app(self):
         """Close the application."""
         os._exit(0)
     
-    def open_default_apps(self):
-        """Open Windows default apps settings."""
-        subprocess.Popen(['cmd', '/c', 'start', 'ms-settings:defaultapps'])
-    
+    def open_default_apps(self, cat_id=None):
+        """
+        Open Windows default apps settings.
+        For a file category, registers it first and opens its own page.
+        """
+        uri = 'ms-settings:defaultapps'
+        cat = get_category(cat_id) if cat_id else None
+        if cat and cat["kind"] == "file":
+            try:
+                file_assoc.register_category(cat)
+                uri = file_assoc.default_apps_uri(cat)
+            except Exception:
+                _log.exception(f"Error registrando {cat_id} en Windows")
+        os.startfile(uri)
+
     def toggle_autostart(self, enable):
         """
         Toggle autostart on or off.

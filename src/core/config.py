@@ -1,137 +1,186 @@
 """
 Configuration management for EZLife Tool.
-Handles reading, writing, and validating configuration files.
+Handles reading, writing, migrating and validating the configuration file.
+
+Schema (config.json):
+
+    {
+        "categorias": {
+            "browser": {"atajo": "alt gr+b", "activos": [{"nombre": ..., "ruta": ...}], "indice": 0},
+            "editor":  {...},
+            ...
+        }
+    }
+
+Files written by EZLife 1.0 (keys "atajo", "navegadores_activos",
+"indice_actual") are migrated when loaded.
 """
 import json
 import os
 from core.paths import get_config_file
 from core.logger import get_logger
+from modules.categories import get_category
 
 _log = get_logger('config')
 
 
+def _valid_target(t):
+    return (
+        isinstance(t, dict)
+        and isinstance(t.get('nombre', ''), str)
+        and isinstance(t.get('ruta'), str)
+        and t['ruta'].lower().endswith('.exe')
+    )
+
+
+def _valid_category(cat):
+    if not isinstance(cat, dict):
+        return False
+    if not isinstance(cat.get('atajo', ''), str):
+        return False
+    activos = cat.get('activos', [])
+    if not isinstance(activos, list) or not all(_valid_target(t) for t in activos):
+        return False
+    idx = cat.get('indice', 0)
+    return isinstance(idx, int) and not isinstance(idx, bool) and idx >= 0
+
+
+def migrate(data):
+    """Convert an EZLife 1.0 config (browser-only, flat keys) to the category schema."""
+    if not isinstance(data, dict) or 'categorias' in data:
+        return data
+
+    categorias = {}
+    if 'navegadores_activos' in data or 'atajo' in data:
+        categorias['browser'] = {
+            'atajo': data.get('atajo', get_category('browser')['atajo']),
+            'activos': data.get('navegadores_activos', []),
+            'indice': data.get('indice_actual', 0),
+        }
+    if data.get('editores_activos'):
+        categorias['editor'] = {
+            # The old default ("alt gr+e") types a euro sign; use the new default.
+            'atajo': get_category('editor')['atajo'],
+            'activos': data['editores_activos'],
+            'indice': data.get('indice_editor_actual', 0),
+        }
+    return {'categorias': categorias}
+
+
 class Config:
     """Configuration manager for EZLife Tool."""
-    
-    def __init__(self):
-        self.config_file = get_config_file()
+
+    def __init__(self, config_file=None):
+        self.config_file = config_file or get_config_file()
         self._data = None
-    
+
     def _validate(self, data):
         if not isinstance(data, dict):
             return False
-        if 'atajo' in data and not isinstance(data['atajo'], str):
+        categorias = data.get('categorias', {})
+        if not isinstance(categorias, dict):
             return False
-        browsers = data.get('navegadores_activos', [])
-        if not isinstance(browsers, list):
-            return False
-        for b in browsers:
-            if not isinstance(b, dict):
-                return False
-            if not isinstance(b.get('nombre', ''), str):
-                return False
-            ruta = b.get('ruta', '')
-            if not isinstance(ruta, str) or not ruta.lower().endswith('.exe'):
-                return False
-        idx = data.get('indice_actual', 0)
-        if not isinstance(idx, int) or idx < 0:
-            return False
-        return True
+        return all(_valid_category(c) for c in categorias.values())
 
     def load(self):
         """
         Load configuration from file.
 
         Returns:
-            dict: Configuration data, or empty dict if file doesn't exist or is invalid
+            dict: Configuration data, or an empty config if the file doesn't exist or is invalid
         """
+        self._data = {'categorias': {}}
         if os.path.exists(self.config_file):
             try:
                 with open(self.config_file, 'r', encoding='utf-8') as f:
-                    data = json.load(f)
-                if not self._validate(data):
+                    data = migrate(json.load(f))
+                if self._validate(data):
+                    data.setdefault('categorias', {})
+                    self._data = data
+                else:
                     _log.warning("Config file failed validation — using empty config")
-                    self._data = {}
-                    return self._data
-                self._data = data
-                return self._data
             except Exception as e:
                 _log.exception(f"Error loading config: {e}")
-
-        self._data = {}
         return self._data
-    
+
     def save(self, data):
         """
         Save configuration to file.
-        
-        Args:
-            data: Configuration dictionary to save
-        
+
+        Written to a temporary file and swapped in, so another EZLife process
+        reading at the same moment never sees a half-written file.
+
         Returns:
             bool: True if successful, False otherwise
         """
+        tmp_file = self.config_file + '.tmp'
         try:
-            with open(self.config_file, 'w', encoding='utf-8') as f:
+            with open(tmp_file, 'w', encoding='utf-8') as f:
                 json.dump(data, f, indent=4)
+            os.replace(tmp_file, self.config_file)
             self._data = data
             return True
         except Exception as e:
             _log.exception(f"Error saving config: {e}")
             return False
-    
-    def get(self, key, default=None):
-        """
-        Get a configuration value.
-        
-        Args:
-            key: Configuration key
-            default: Default value if key doesn't exist
-        
-        Returns:
-            Configuration value or default
-        """
-        if self._data is None:
-            self.load()
-        return self._data.get(key, default)
-    
-    def set(self, key, value):
-        """
-        Set a configuration value and save.
-        
-        Args:
-            key: Configuration key
-            value: Value to set
-        
-        Returns:
-            bool: True if successful
-        """
-        if self._data is None:
-            self.load()
-        self._data[key] = value
-        return self.save(self._data)
-    
-    def update(self, updates):
-        """
-        Update multiple configuration values.
-        
-        Args:
-            updates: Dictionary of key-value pairs to update
-        
-        Returns:
-            bool: True if successful
-        """
-        if self._data is None:
-            self.load()
-        self._data.update(updates)
-        return self.save(self._data)
-    
+
     @property
     def data(self):
         """Get the full configuration data."""
         if self._data is None:
             self.load()
         return self._data
+
+    def get_category(self, cat_id):
+        """
+        Get one category's settings with defaults filled in.
+
+        Returns:
+            dict: {"atajo": str, "activos": list, "indice": int} (index always in range)
+        """
+        definition = get_category(cat_id) or {}
+        stored = self.data['categorias'].get(cat_id, {})
+        activos = list(stored.get('activos', []))
+        indice = stored.get('indice', 0)
+        if indice >= len(activos):
+            indice = 0
+        return {
+            'atajo': stored.get('atajo') or definition.get('atajo', ''),
+            'activos': activos,
+            'indice': indice,
+        }
+
+    def current_target(self, cat_id):
+        """Get the app currently selected for a category, or None."""
+        cat = self.get_category(cat_id)
+        return cat['activos'][cat['indice']] if cat['activos'] else None
+
+    def update_category(self, cat_id, **fields):
+        """
+        Change some settings of ONE category and save.
+        Every other category is left untouched.
+
+        Returns:
+            bool: True if successful
+        """
+        return self.update_categories({cat_id: fields})
+
+    def update_categories(self, updates):
+        """
+        Change settings of several categories in one save.
+
+        Args:
+            updates: {cat_id: {"atajo"?: str, "activos"?: list, "indice"?: int}}
+
+        Returns:
+            bool: True if successful
+        """
+        data = self.data
+        for cat_id, fields in updates.items():
+            current = self.get_category(cat_id)
+            current.update(fields)
+            data['categorias'][cat_id] = current
+        return self.save(data)
 
 
 # Singleton instance

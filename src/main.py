@@ -27,7 +27,7 @@ def main():
         url=html_file,
         js_api=api,
         width=800,
-        height=600,
+        height=660,
         min_size=(600, 400),
         frameless=True,
         transparent=True,

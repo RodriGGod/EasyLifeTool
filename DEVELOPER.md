@@ -4,229 +4,148 @@
 
 ```
 src/
-├── main.py                    # Entry point: Configuration GUI
-├── daemon.py                  # Entry point: Background hotkey daemon
-├── proxy.py                   # Entry point: Browser proxy (generates EZLife_Browser.exe)
+├── main.py                    # Entry point: Configuration GUI        -> EZLife_Config.exe
+├── controlador.py             # Entry point: Background hotkey daemon -> controlador.exe
+├── proxy.py                   # Entry point: Browser proxy (URLs)     -> EZLife_Browser.exe
+├── open_file.py               # Entry point: File opener (files)      -> EZLife_Open.exe
 │
 ├── core/                      # Core shared functionality
-│   ├── __init__.py
-│   ├── config.py              # Configuration management
+│   ├── config.py              # Configuration: schema, migration, atomic save
 │   ├── paths.py               # Path resolution utilities
-│   └── registry.py            # Windows Registry operations
+│   ├── registry.py            # Autostart (Run key)
+│   ├── file_assoc.py          # Registers file categories in Windows "Default apps"
+│   └── logger.py
 │
-├── modules/                   # Feature modules (pluggable architecture)
-│   ├── __init__.py
-│   ├── base_module.py         # Base class for all modules
-│   ├── browser/               # Browser switching module
-│   │   ├── __init__.py
-│   │   ├── detector.py        # Browser detection
-│   │   ├── switcher.py        # Browser switching logic
-│   │   └── proxy.py           # URL handler (used by proxy.py)
-│   └── editor/                # Code editor module
-│       ├── __init__.py
-│       ├── detector.py        # Editor detection
-│       └── switcher.py        # Editor switching logic
-│       # Future: editor_proxy.py for file opening
+├── modules/                   # Feature logic
+│   ├── categories.py          # THE list of categories (single source of truth)
+│   ├── detector.py            # Finds installed apps per category
+│   ├── switcher.py            # CategoryModule: rotation + hotkey + tooltip
+│   ├── opener.py              # Opens a file with the category's current app
+│   └── browser/
+│       ├── detector.py        # Browser detection (registry)
+│       └── proxy.py           # Opens a URL with the current browser
 │
-├── ui/                        # User interface
-│   ├── __init__.py
+├── ui/
 │   ├── api.py                 # PyWebview API bridge
+│   ├── validation.py          # Validates what the UI sends
 │   └── web/                   # HTML/CSS/JS files
-│       ├── index.html
-│       └── style.css
 │
-├── utils/                     # Utilities
-│   ├── __init__.py
+├── utils/
 │   ├── process.py             # Process management
 │   └── tooltip.py             # Visual feedback
 │
-├── ezlife.spec                # Combined onedir build spec (3 exes, shared _internal)
-│
+├── ezlife.spec                # Combined onedir build spec (4 exes, shared _internal)
 └── dist/EZLife/               # Compiled onedir output (gitignored)
 
-## Architecture: One Proxy Per Module
-
-Each module that needs to register as a Windows default application requires its own proxy executable:
-
-- **Browser Module** → `EZLife_Browser.exe` (from proxy.py)
-  - Registers as default web browser
-  - Intercepts URLs and opens in current browser
-  
-- **Editor Module** (future) → `EZLife_Editor.exe` (from editor_proxy.py)
-  - Registers as default text/code editor
-  - Intercepts file open requests and opens in current editor
-
-- **Daemon** → `daemon.exe`
-  - Single daemon manages ALL module hotkeys
-  - Listens for browser hotkey, editor hotkey, etc.
-  - Coordinates switching across all modules
+tests/                         # pytest suite (runs on any OS; CI runs it on Windows)
 ```
 
-## Module System
+## How it works
 
-### Creating a New Module
+Windows protects the "default app" setting: a program cannot change it for the
+user (the `UserChoice` registry keys are guarded). EZLife never tries to.
+Instead EZLife itself is the default app, and forwards to the real one:
 
-All feature modules should inherit from `BaseModule` and implement the required methods:
+```
+link clicked  -> Windows -> EZLife_Browser.exe <url>  -> current browser
+file opened   -> Windows -> EZLife_Open.exe <file>    -> current app of the file's category
+hotkey        -> controlador.exe -> moves that category's index in config.json
+```
+
+- **URLs** are registered by the installer (HKLM, `StartMenuInternet` client).
+- **File categories** are registered per user at runtime (HKCU, no admin) by
+  `core/file_assoc.py`, when the user saves or presses *OPEN DEFAULT APPS*.
+  Each category appears in Windows as its own app: "EZLife Video", "EZLife PDF"...
+  The user then picks it once per file type in Settings.
+- `EZLife_Open.exe --unregister` removes that registration (the uninstaller calls it).
+
+Two rules keep this safe:
+
+- EZLife's own executables are never valid targets (`is_valid_target_path`), and
+  neither proxy falls back to "the Windows default app". Both would make EZLife
+  call itself in a loop.
+- Extensions that Windows needs to run things (`.exe`, `.bat`, `.cmd`, `.lnk`)
+  are not claimed by any category.
+
+## Adding a category
+
+Add one entry to `CATEGORIES` in `modules/categories.py`:
 
 ```python
-from modules.base_module import BaseModule
-
-class MyModule(BaseModule):
-    def __init__(self, config):
-        super().__init__(config)
-        self.module_name = 'mymodule'
-    
-    def detect_targets(self):
-        # Detect available targets
-        return [{"nombre": "Target 1", "ruta": "/path/to/target1"}]
-    
-    def get_active_targets(self):
-        # Get user-selected targets from config
-        return self.config.get('mymodule_activos', [])
-    
-    def set_active_targets(self, targets):
-        # Save active targets to config
-        return self.config.set('mymodule_activos', targets)
-    
-    def get_current_target(self):
-        # Get currently selected target
-        active = self.get_active_targets()
-        idx = self.config.get('mymodule_index', 0)
-        return active[idx] if active else None
-    
-    def switch_to_next(self):
-        # Switch to next target
-        active = self.get_active_targets()
-        idx = self.config.get('mymodule_index', 0)
-        next_idx = (idx + 1) % len(active)
-        self.config.set('mymodule_index', next_idx)
-        return active[next_idx]
-    
-    def get_hotkey(self):
-        # Get module hotkey
-        return self.config.get('mymodule_hotkey', 'alt gr+m')
-    
-    def set_hotkey(self, hotkey):
-        # Set module hotkey
-        return self.config.set('mymodule_hotkey', hotkey)
+{
+    "id": "ebook",                 # key in config.json and in the registry
+    "nombre": "E-books",           # shown in the UI and in Windows ("EZLife E-books")
+    "descripcion": "E-book Readers",
+    "icono": "📚",                 # tooltip icon
+    "kind": "file",
+    "atajo": "alt gr+k",           # default hotkey (must be unique)
+    "extensiones": [".epub", ".mobi"],   # must not belong to another category
+},
 ```
 
-### Registering a Module in the Daemon
-
-Edit `daemon.py` to register your module:
-
-```python
-from modules.mymodule.switcher import MyModule
-
-# In main():
-my_module = MyModule(config)
-keyboard.add_hotkey(my_module.get_hotkey(), my_module.switch_to_next)
-```
+and, optionally, its well-known apps to `KNOWN_APPS` in `modules/detector.py`.
+The UI tab, the hotkey, the opener and the Windows registration all follow from
+that entry. `tests/test_categories.py` checks the uniqueness rules.
 
 ## Building
 
 ### Development Mode
 
-Run directly with Python:
-
 ```bash
-python src/main.py        # Configuration GUI
-python src/daemon.py      # Background daemon
-python src/proxy.py       # Browser proxy
+python src/main.py              # Configuration GUI
+python src/controlador.py       # Background daemon
+python src/proxy.py <url>       # Browser proxy
+python src/open_file.py <file>  # File opener
+python -m pytest tests          # Tests
 ```
 
 ### Production Build
-
-Compile with PyInstaller (single combined onedir spec):
 
 ```bash
 cd src
 pyinstaller --clean --noconfirm ezlife.spec
 # Output: dist/EZLife/ with EZLife_Config.exe, controlador.exe,
-# EZLife_Browser.exe and a shared _internal/ folder.
+# EZLife_Browser.exe, EZLife_Open.exe and a shared _internal/ folder.
 ```
 
 ## Configuration
 
-Configuration is stored in `%APPDATA%\EZLifeTool\config.json`:
+Stored in `%APPDATA%\EZLifeTool\config.json`:
 
 ```json
 {
-    "atajo": "alt gr+b",
-    "navegadores_activos": [
-        {"nombre": "Brave Browser", "ruta": "C:\\...\\brave.exe"},
-        {"nombre": "Chrome", "ruta": "C:\\...\\chrome.exe"}
-    ],
-    "indice_actual": 0,
-    "atajo_editor": "alt gr+e",
-    "editores_activos": [],
-    "indice_editor_actual": 0
+    "categorias": {
+        "browser": {
+            "atajo": "alt gr+b",
+            "activos": [
+                {"nombre": "Brave Browser", "ruta": "C:\\...\\brave.exe"},
+                {"nombre": "Chrome", "ruta": "C:\\...\\chrome.exe"}
+            ],
+            "indice": 0
+        },
+        "video": {"atajo": "alt gr+v", "activos": [], "indice": 0}
+    }
 }
 ```
 
-## Core Modules
-
-### `core.config`
-
-Manages configuration file reading/writing:
+`activos` is the rotation order; `indice` is the app currently in use.
+Files written by EZLife 1.0 (`atajo`, `navegadores_activos`, `indice_actual`)
+are migrated when loaded.
 
 ```python
 from core.config import get_config
 
 config = get_config()
-config.load()
-value = config.get('key', default_value)
-config.set('key', value)
+config.get_category('video')            # {"atajo", "activos", "indice"} with defaults
+config.current_target('video')          # {"nombre", "ruta"} or None
+config.update_category('video', indice=1)   # changes ONLY that category
 ```
 
-### `core.paths`
+Several processes share this file (GUI, daemon, proxies), so `save` writes to a
+temporary file and swaps it in, and writers go through `update_category` /
+`update_categories` instead of rewriting the whole file.
 
-Resolves application paths:
+## Logs
 
-```python
-from core.paths import get_app_data_dir, get_executable_path
-
-app_data = get_app_data_dir()  # %APPDATA%\EZLifeTool
-exe_path = get_executable_path('daemon')  # Path to daemon.exe
-```
-
-### `core.registry`
-
-Manages Windows Registry:
-
-```python
-from core.registry import RegistryManager
-
-RegistryManager.enable_autostart()
-status = RegistryManager.check_autostart_status()
-```
-
-## Utilities
-
-### Process Management
-
-```python
-from utils.process import restart_process, kill_process_by_name
-
-restart_process('daemon')  # Restart daemon.exe
-kill_process_by_name('daemon.exe')
-```
-
-### Visual Feedback
-
-```python
-from utils.tooltip import show_tooltip, show_success, show_error
-
-show_tooltip("Custom message")
-show_success("Operation completed!")
-show_error("Something went wrong")
-```
-
-## Migration from Old Structure
-
-Old files have been renamed with `.old` extension:
-- `app.py` → `app.py.old`
-- `controlador.py` → `controlador.py.old`
-- `browser.py` → `browser.py.old`
-
-These can be deleted once the new structure is verified working.
+`%APPDATA%\EZLifeTool\logs\` — one file per process (`daemon.log`, `opener.log`,
+`browser.log`, `config.log`, `registry.log`).

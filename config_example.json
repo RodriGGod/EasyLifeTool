@@ -1,8 +1,20 @@
 {
-    "atajo": "alt gr+b",
-    "navegadores_activos": [
-        {"nombre": "Brave", "ruta": "C:/.../brave.exe"},
-        {"nombre": "Opera GX", "ruta": "C:/.../launcher.exe"}
-    ],
-    "indice_actual": 0
+    "categorias": {
+        "browser": {
+            "atajo": "alt gr+b",
+            "activos": [
+                {"nombre": "Brave", "ruta": "C:/.../brave.exe"},
+                {"nombre": "Opera GX", "ruta": "C:/.../launcher.exe"}
+            ],
+            "indice": 0
+        },
+        "editor": {
+            "atajo": "alt gr+c",
+            "activos": [
+                {"nombre": "Visual Studio Code", "ruta": "C:/.../Code.exe"},
+                {"nombre": "Cursor", "ruta": "C:/.../Cursor.exe"}
+            ],
+            "indice": 0
+        }
+    }
 }

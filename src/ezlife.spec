@@ -2,8 +2,8 @@
 #
 # Build combinado ONEDIR para EZLife Tool.
 #
-# Compila los TRES ejecutables en UNA sola carpeta (dist/EZLife) con un
-# unico _internal compartido, de modo que los tres .exe queden codo con codo.
+# Compila los CUATRO ejecutables en UNA sola carpeta (dist/EZLife) con un
+# unico _internal compartido, de modo que los cuatro .exe queden codo con codo.
 # Esto es obligatorio porque core/paths.get_install_dir() localiza los exe via
 # os.path.dirname(sys.executable): TODOS deben vivir en el mismo directorio.
 #
@@ -68,9 +68,27 @@ a_browser = Analysis(
     noarchive=False,
 )
 
+# --- Abridor de archivos (open_file.py -> EZLife_Open.exe) ---
+a_open = Analysis(
+    ['open_file.py'],
+    pathex=[],
+    binaries=[],
+    datas=[],
+    hiddenimports=['core', 'modules'],
+    hookspath=[],
+    hooksconfig={},
+    runtime_hooks=[],
+    excludes=[],
+    win_no_prefer_redirects=False,
+    win_private_assemblies=False,
+    cipher=block_cipher,
+    noarchive=False,
+)
+
 pyz_config = PYZ(a_config.pure, a_config.zipped_data, cipher=block_cipher)
 pyz_controlador = PYZ(a_controlador.pure, a_controlador.zipped_data, cipher=block_cipher)
 pyz_browser = PYZ(a_browser.pure, a_browser.zipped_data, cipher=block_cipher)
+pyz_open = PYZ(a_open.pure, a_open.zipped_data, cipher=block_cipher)
 
 # En onedir: exclude_binaries=True. Las binaries/datas NO van al EXE,
 # van al COLLECT compartido de mas abajo.
@@ -134,7 +152,27 @@ exe_browser = EXE(
     version='version_browser.txt',
 )
 
-# COLLECT unico: los 3 exe al nivel superior de dist/EZLife y un _internal
+exe_open = EXE(
+    pyz_open,
+    a_open.scripts,
+    [],
+    exclude_binaries=True,
+    name='EZLife_Open',
+    debug=False,
+    bootloader_ignore_signals=False,
+    strip=False,
+    upx=False,
+    console=False,
+    disable_windowed_traceback=False,
+    argv_emulation=False,
+    target_arch=None,
+    codesign_identity=None,
+    entitlements_file=None,
+    icon='resources/EZlifeLogo.ico',
+    version='version_open.txt',
+)
+
+# COLLECT unico: los 4 exe al nivel superior de dist/EZLife y un _internal
 # compartido. COLLECT deduplica las binaries comunes (runtime de Python, DLLs).
 coll = COLLECT(
     exe_config,
@@ -149,6 +187,10 @@ coll = COLLECT(
     a_browser.binaries,
     a_browser.zipfiles,
     a_browser.datas,
+    exe_open,
+    a_open.binaries,
+    a_open.zipfiles,
+    a_open.datas,
     strip=False,
     upx=False,
     upx_exclude=[],
