@@ -54,6 +54,8 @@ def unknown(reason):
 def human_size(size):
     if size >= GB:
         return f"{size / GB:.1f} GB"
+    if 0 < size < MB:
+        return "under 1 MB"
     return f"{size / MB:.0f} MB"
 
 

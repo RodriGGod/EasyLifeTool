@@ -94,8 +94,11 @@ const Health = (() => {
     }
 
     // Lista con casillas y su botón. Al pulsarlo no hace nada todavía: pide confirmación.
-    function renderAction(body, check, action, items) {
+    function renderAction(parent, check, action, items) {
         if (!items.length) return;
+        // Contenedor propio: limita hasta dónde se queda fija su barra
+        const body = el('div');
+        parent.appendChild(body);
         const key = check.id + '/' + action.id;
         const bar = el('div', 'health-bar');
 

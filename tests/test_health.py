@@ -254,7 +254,7 @@ def test_real_startup_off_and_on(scope):
     def enabled():
         return {p["id"]: p["enabled"] for p in startup.list_programs()}[program_id]
 
-    with winreg.OpenKey(root, startup._RUN, 0, winreg.KEY_SET_VALUE) as key:
+    with winreg.CreateKeyEx(root, startup._RUN, 0, winreg.KEY_SET_VALUE) as key:
         winreg.SetValueEx(key, name, 0, winreg.REG_SZ, "cmd.exe /c exit")
     try:
         assert enabled()
