@@ -9,7 +9,8 @@ Schema (config.json):
             "browser": {"atajo": "alt gr+b", "activos": [{"nombre": ..., "ruta": ...}], "indice": 0},
             "editor":  {...},
             ...
-        }
+        },
+        "boosters": {"streaming": {"apps": [...]}}
     }
 
 Files written by EZLife 1.0 (keys "atajo", "navegadores_activos",
@@ -180,6 +181,20 @@ class Config:
             current = self.get_category(cat_id)
             current.update(fields)
             data['categorias'][cat_id] = current
+        return self.save(data)
+
+    def get_booster(self, name):
+        """Settings of one booster (see modules/boosters), or {} if it has none."""
+        boosters = self.data.get('boosters')
+        settings = boosters.get(name) if isinstance(boosters, dict) else None
+        return dict(settings) if isinstance(settings, dict) else {}
+
+    def update_booster(self, name, settings):
+        """Replace the settings of ONE booster and save. Categories are left untouched."""
+        data = self.data
+        if not isinstance(data.get('boosters'), dict):
+            data['boosters'] = {}
+        data['boosters'][name] = settings
         return self.save(data)
 
 

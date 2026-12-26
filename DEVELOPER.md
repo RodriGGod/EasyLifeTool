@@ -37,6 +37,10 @@ src/
 │   │   ├── collectors.py      # Installed drivers; what Windows Update offers
 │   │   ├── rules.py           # Groups, makers' official pages, update next to installed
 │   │   └── installer.py       # Windows Update installs what the user confirmed
+│   ├── boosters/              # One-button helpers
+│   │   ├── game.py            # What is open and not needed to play; closes it
+│   │   ├── rules.py           # Never listed / suggested / better left open (pure)
+│   │   └── streaming.py       # The streaming set-up: saved once, opened together
 │   └── browser/
 │       ├── detector.py        # Browser detection (registry)
 │       └── proxy.py           # Opens a URL with the current browser
@@ -50,6 +54,7 @@ src/
 │   ├── process.py             # Process management
 │   ├── elevation.py           # Starts programs, or EZLife itself as administrator
 │   ├── recycle.py             # Recycle Bin
+│   ├── windows.py             # Visible windows; asking them to close
 │   └── tooltip.py             # Visual feedback
 │
 ├── ezlife.spec                # Combined onedir build spec (4 exes, shared _internal)
@@ -192,6 +197,34 @@ drivers) or `_PC_MAKERS` (PC and motherboard makers).
 
 Everything is written to `drivers.log`.
 
+## Boosters
+
+**Game** (`boosters/game.py`). `scan()` only reads: the apps open now, with the
+memory and processor each one uses. `close(ids)` closes what the user confirmed.
+
+- **Never listed** (`rules.is_protected`): anything in the Windows folder, services
+  and other users' programs, security products and driver software (by the company
+  in the program's version data), and EZLife itself with what it started.
+- **An app** is a program plus the processes it started from its own folder. A
+  program it merely started (git from an editor) is listed apart, so closing one
+  thing never ends another whose name was not shown. The exception is a game
+  inside its launcher's folder, which is why launchers are "better left open".
+- **Suggested** (`rules.KNOWN`, by exe name) are the only ones ticked beforehand.
+  To teach it a program, add its exe name there with a reason. Unknown programs
+  are listed unticked.
+- **Closing** asks the windows to close like the X button does and waits. An app
+  that still shows a window (it is asking whether to save) is left open and
+  reported. One with no window left (it hid in the tray, or never had one) is
+  ended. Ids are matched against a fresh listing.
+
+**Streaming** (`boosters/streaming.py`). The set-up is a list of programs (.exe),
+shortcuts (.lnk) and web addresses (http/https only), saved in `config.json`
+under `boosters.streaming` on every change. `start()` opens what is switched on,
+in order; a program already open is left alone. Programs start from their own
+folder (OBS needs it). `KNOWN_APPS` is what gets suggested when found installed.
+
+Everything is written to `boosters.log`.
+
 ## UI navigation
 
 The top bar lists the sections (`SECCIONES` in `ui/web/index.html`); the left
@@ -237,6 +270,9 @@ Stored in `%APPDATA%\EZLifeTool\config.json`:
             "indice": 0
         },
         "video": {"atajo": "alt gr+v", "activos": [], "indice": 0}
+    },
+    "boosters": {
+        "streaming": {"apps": [{"nombre": "OBS Studio", "ruta": "C:\\...\\obs64.exe", "args": "", "activo": true}]}
     }
 }
 ```
@@ -261,4 +297,4 @@ temporary file and swaps it in, and writers go through `update_category` /
 ## Logs
 
 `%APPDATA%\EZLifeTool\logs\` — one file per process (`daemon.log`, `opener.log`,
-`browser.log`, `config.log`, `registry.log`, `health.log`, `uninstaller.log`, `drivers.log`).
+`browser.log`, `config.log`, `registry.log`, `health.log`, `uninstaller.log`, `drivers.log`, `boosters.log`).
