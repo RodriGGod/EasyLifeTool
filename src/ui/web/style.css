@@ -729,3 +729,57 @@ h1.glitch::after {
     color: var(--accent);
     animation: pulse 1.2s infinite;
 }
+
+/* --- PESTAÑAS DE CATEGORÍA --- */
+h4 {
+    margin-bottom: 14px;
+    padding-bottom: 14px;
+}
+
+.cat-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.cat-tab {
+    background: #000;
+    border: 1px solid #333;
+    color: var(--text-muted);
+    padding: 6px 12px;
+    font-family: inherit;
+    font-size: 0.7rem;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.cat-tab:hover {
+    color: var(--text-main);
+    border-color: var(--text-main);
+}
+
+/* Categoría con al menos una app elegida */
+.cat-tab.in-use {
+    color: var(--text-main);
+    border-bottom-color: var(--accent);
+}
+
+.cat-tab.active {
+    color: #000;
+    background: var(--accent);
+    border-color: var(--accent);
+}
+
+#catExts {
+    max-height: 48px;
+    overflow-y: auto;
+    word-spacing: 4px;
+}
+
+/* Misma altura de tarjeta en todas las pestañas */
+.module-row {
+    min-height: 200px;
+}

@@ -10,10 +10,10 @@ Write-Host ""
 $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent $MyInvocation.MyCommand.Definition
 $srcDir = Join-Path $repoRoot "src"
-# Build onedir combinado: los 3 exe quedan en dist\EZLife con _internal compartido.
+# Build onedir combinado: los 4 exe quedan en dist\EZLife con _internal compartido.
 $distDir = Join-Path $srcDir "dist\EZLife"
 
-# -------- 1) Compilar los 3 .exe con PyInstaller (spec combinado onedir) --------
+# -------- 1) Compilar los 4 .exe con PyInstaller (spec combinado onedir) --------
 
 $pyinstaller = "pyinstaller"
 try {
@@ -41,7 +41,8 @@ try {
 $exeFiles = @(
     (Join-Path $distDir "EZLife_Config.exe"),
     (Join-Path $distDir "controlador.exe"),
-    (Join-Path $distDir "EZLife_Browser.exe")
+    (Join-Path $distDir "EZLife_Browser.exe"),
+    (Join-Path $distDir "EZLife_Open.exe")
 )
 
 $missing = @()

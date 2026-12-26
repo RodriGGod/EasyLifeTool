@@ -25,17 +25,20 @@
     <h1 class="glitch" data-text="EZLIFE" style="margin-top: 10px;">EZLIFE</h1>
     <h4>by RodriGGod</h4>
 
+    <!-- Una pestaña por categoría; la tarjeta muestra la categoría elegida -->
+    <div class="cat-tabs" id="catTabs"></div>
+
     <div class="module-row">
         <span class="module-tag" aria-hidden="true">705 / CAUTION</span>
         <span class="brk brk-tr" aria-hidden="true"></span>
         <span class="brk brk-bl" aria-hidden="true"></span>
         <span class="brk brk-br" aria-hidden="true"></span>
         <div class="module-info">
-            <div class="module-title">Browsers</div>
-            <div class="module-desc">Web Executable Management</div>
+            <div class="module-title" id="catTitle">...</div>
+            <div class="module-desc" id="catDesc"></div>
             <div class="module-desc">
-                Add ezlife browser to default apps to use it.
-                <div class="copy-container">
+                <span id="catHelp"></span>
+                <div class="copy-container" id="copyContainer">
                     <button id="btnCopyPath" class="btn-copy-path" onclick="copiarRuta()" data-path="...">
                         COPY PATH
                     </button>
@@ -54,10 +57,11 @@
                     <input type="text" id="atajoInput" value="..." readonly>
                     <button class="btn-record" id="btnGrabar" onclick="grabar()">REC</button>
                 </div>
+                <div class="module-desc" id="catExts"></div>
             </div>
             <div class="col-list">
                 <label>Active Targets</label>
-                <div class="scroll-list" id="listaNavegadores"></div>
+                <div class="scroll-list" id="listaTargets"></div>
                 <button class="btn-manual" onclick="anadirManual()">+ LINK MANUAL .EXE</button>
             </div>
         </div>
@@ -84,12 +88,15 @@
     </div>
 
     <script>
-        let navegadoresGlobales = [];
+        // Una entrada por categoría: {id, nombre, descripcion, kind, extensiones, atajo, targets}
+        let categorias = [];
+        let actual = 0;   // índice de la categoría que se está viendo
+
+        function cat() { return categorias[actual]; }
 
         // Pywebview dispara este evento cuando está listo
         window.addEventListener('pywebviewready', async function () {
             const data = await window.pywebview.api.get_data_inicial();
-            const config = data.config;
 
             // Configurar botón de copia
             if (data.browserPath) {
@@ -101,82 +108,122 @@
             const autostartCheckbox = document.getElementById('autostartCheckbox');
             autostartCheckbox.checked = data.autostartEnabled || false;
 
-            document.getElementById('atajoInput').value = config.atajo || "alt gr+b";
-            let listaSistema = data.sistema;
-            let listaConfig = config.navegadores_activos || [];
-
-            listaSistema.forEach(sis => {
-                sis.checked = listaConfig.some(conf => conf.ruta === sis.ruta);
-            });
-            listaConfig.forEach(conf => {
-                if (!listaSistema.some(s => s.ruta === conf.ruta)) {
-                    conf.checked = true;
-                    listaSistema.push(conf);
-                }
+            categorias = data.categorias.map(c => {
+                // Primero las apps guardadas, en su orden (es el orden de rotación);
+                // después las detectadas que no están elegidas.
+                const targets = c.activos.map(t => ({ nombre: t.nombre, ruta: t.ruta, checked: true }));
+                c.sistema.forEach(sis => {
+                    if (!targets.some(t => t.ruta === sis.ruta)) {
+                        targets.push({ nombre: sis.nombre, ruta: sis.ruta, checked: false });
+                    }
+                });
+                return { ...c, targets: targets };
             });
 
-            navegadoresGlobales = listaSistema;
             renderizar();
         });
 
         function renderizar() {
-            const container = document.getElementById('listaNavegadores');
+            // Pestañas
+            const tabs = document.getElementById('catTabs');
+            tabs.innerHTML = "";
+            categorias.forEach((c, index) => {
+                const btn = document.createElement('button');
+                const enUso = c.targets.some(t => t.checked);
+                btn.className = 'cat-tab' + (index === actual ? ' active' : '') + (enUso ? ' in-use' : '');
+                btn.textContent = c.nombre;
+                btn.onclick = () => { actual = index; renderizar(); };
+                tabs.appendChild(btn);
+            });
+
+            // Tarjeta de la categoría elegida
+            const c = cat();
+            const esNavegador = c.kind === 'url';
+            document.getElementById('catTitle').textContent = c.nombre;
+            document.getElementById('catDesc').textContent = c.descripcion;
+            document.getElementById('catHelp').textContent = esNavegador
+                ? 'Add ezlife browser to default apps to use it.'
+                : 'Save, then set "EZLife ' + c.nombre + '" as default for the file types you want.';
+            document.getElementById('copyContainer').style.display = esNavegador ? '' : 'none';
+            document.getElementById('catExts').textContent = c.extensiones.join(' ');
+            document.getElementById('atajoInput').value = c.atajo;
+
+            const container = document.getElementById('listaTargets');
             container.innerHTML = "";
-            navegadoresGlobales.forEach((nav, index) => {
+            c.targets.forEach((t, index) => {
                 const div = document.createElement('div');
                 div.className = 'list-item';
-                div.innerHTML = `
-                    <input type="checkbox" id="chk_${index}" ${nav.checked ? 'checked' : ''} onchange="toggleCheck(${index})">
-                    <label for="chk_${index}" style="margin:0; cursor:pointer; flex:1;">
-                        <span>${nav.nombre}</span>
-                    </label>
-                `;
+
+                const chk = document.createElement('input');
+                chk.type = 'checkbox';
+                chk.id = 'chk_' + index;
+                chk.checked = t.checked;
+                chk.onchange = () => { t.checked = chk.checked; renderizar(); };
+
+                const label = document.createElement('label');
+                label.htmlFor = chk.id;
+                label.style.cssText = 'margin:0; cursor:pointer; flex:1;';
+                const span = document.createElement('span');
+                span.textContent = t.nombre;
+                label.title = t.ruta;
+                label.appendChild(span);
+
+                div.appendChild(chk);
+                div.appendChild(label);
                 container.appendChild(div);
             });
-        }
-
-        function toggleCheck(index) {
-            navegadoresGlobales[index].checked = !navegadoresGlobales[index].checked;
         }
 
         // Llamadas a Python (Fíjate en window.pywebview.api)
         async function grabar() {
             const btn = document.getElementById('btnGrabar');
             const input = document.getElementById('atajoInput');
+            const destino = cat();   // por si se cambia de pestaña mientras graba
             btn.classList.add('recording');
             input.value = "WAITING...";
 
             // Usamos setTimeout para que la UI se actualice antes de bloquear
             setTimeout(async () => {
                 const teclas = await window.pywebview.api.grabar_atajo();
-                input.value = teclas;
+                destino.atajo = teclas;
                 btn.classList.remove('recording');
+                renderizar();
             }, 100);
         }
 
         async function anadirManual() {
+            const destino = cat();
             const nuevo = await window.pywebview.api.examinar_exe();
             if (nuevo) {
-                nuevo.checked = true;
-                navegadoresGlobales.push(nuevo);
+                if (!destino.targets.some(t => t.ruta === nuevo.ruta)) {
+                    destino.targets.push({ nombre: nuevo.nombre, ruta: nuevo.ruta, checked: true });
+                }
                 renderizar();
             }
         }
 
         async function guardar() {
-            const atajo = document.getElementById('atajoInput').value;
-            const activos = navegadoresGlobales.filter(n => n.checked).map(n => ({
-                nombre: n.nombre, ruta: n.ruta
-            }));
+            const payload = {};
+            categorias.forEach(c => {
+                payload[c.id] = {
+                    atajo: c.atajo,
+                    activos: c.targets.filter(t => t.checked).map(t => ({ nombre: t.nombre, ruta: t.ruta }))
+                };
+            });
 
-            if (activos.length === 0) { alert("⚠️ ERROR: TARGET MISSING"); return; }
+            if (!categorias.some(c => c.targets.some(t => t.checked))) {
+                alert("⚠️ ERROR: TARGET MISSING");
+                return;
+            }
 
-            const ok = await window.pywebview.api.guardar_configuracion(atajo, activos);
-            if (ok === true) {
+            const res = await window.pywebview.api.guardar_configuracion(payload);
+            if (res && res.ok === true) {
                 const btn = document.querySelector('.btn-save');
                 const original = btn.innerText;
                 btn.innerText = "SYSTEM UPDATED";
                 setTimeout(() => btn.innerText = original, 1500);
+            } else {
+                alert("⚠️ ERROR: " + ((res && res.error) || "CONFIG NOT SAVED"));
             }
         }
 
@@ -193,7 +240,7 @@
         }
 
         function abrirDefaultApps() {
-            window.pywebview.api.open_default_apps();
+            window.pywebview.api.open_default_apps(cat().id);
         }
 
         function copiarRuta() {

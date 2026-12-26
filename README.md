@@ -5,11 +5,28 @@ EZLife Tool is a context switching utility designed to make managing multiple br
 ## Features
 
 - **Context Switching**: Quickly toggle between different browsers (e.g., Brave, Opera GX, Chrome) with a global hotkey.
-- **Custom Shortcuts**: Define your preferred key combination (default: `Alt Gr + B`) to switch contexts.
+- **More than browsers**: The same switch for code editors, video players, image viewers, PDF readers and music players. Each category has its own list of apps and its own hotkey.
+- **Custom Shortcuts**: Define your preferred key combination per category (default for browsers: `Alt Gr + B`).
 - **Tray Application**: Runs silently in the system tray (`controlador.exe`).
-- **Configuration GUI**: Easy-to-use interface (`EZLife_Config.exe`) to manage your browser paths and settings.
+- **Configuration GUI**: Easy-to-use interface (`EZLife_Config.exe`) to manage your apps and settings.
 - **Auto-Start**: Option to launch automatically with Windows.
 - **Low Resource Usage**: Minimized footprint when running in the background.
+
+### How switching works
+
+Windows does not let a program change your default apps for you. EZLife works
+around that the supported way: you make **EZLife** the default once, and EZLife
+forwards every link or file to whichever app is currently selected.
+
+1. Open **EZLife Tool**, pick a category tab, tick the apps you want to rotate between and press **INITIALIZE CONFIG**.
+2. Press **OPEN DEFAULT APPS**. Windows Settings opens on the EZLife entry for that category (e.g. *EZLife Video*). Set it as default for the file types you want. This is a one-time step per file type.
+3. From then on, the category's hotkey rotates the app. A small tooltip shows which one is now active.
+
+Limits to know about:
+
+- Only classic desktop apps (`.exe`) can be targets. Microsoft Store apps such as Photos or the new Media Player cannot be selected yet.
+- Files handled by EZLife show the EZLife icon in Explorer.
+- The Settings deep link needs Windows 11 (23H2, or 21H2/22H2 with the April 2023 update). On older systems the general Default apps page opens instead.
 
 ## Installation
 
@@ -67,9 +84,9 @@ If you want to contribute to the project or build it from source:
 4.  **Set up configuration**:
     Duplicate the example configuration file to create your local config.
     ```bash
-    cp config_example.json config.json
+    copy config_example.json %APPDATA%\EZLifeTool\config.json
     ```
-    Open `config.json` and update the paths to point to the browsers executable on your machine.
+    Open it and update the paths to point to the executables on your machine (or just use the Configuration UI, which writes this file for you).
 
 ## Usage
 
@@ -87,12 +104,18 @@ You can run the components individually:
     python src/main.py
     ```
 
+- **Tests**:
+    ```bash
+    pip install pytest
+    python -m pytest tests
+    ```
+
 ### Building the Executables
 
 This project uses `PyInstaller` to build the executables and `Inno Setup` to create the installer.
 
 1.  **Build Executables**:
-    A single combined spec builds all three executables into one shared
+    A single combined spec builds all four executables into one shared
     `onedir` folder (`src/dist/EZLife`). `onedir` is used on purpose: unlike
     `onefile`, it does not self-extract to `%TEMP%` on every launch — which is
     the main antivirus false-positive trigger for PyInstaller apps — and it

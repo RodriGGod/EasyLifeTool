@@ -3,7 +3,6 @@ Windows Registry operations for EZLife Tool.
 Handles autostart configuration and application detection.
 """
 import winreg
-import os
 from core.paths import get_executable_path
 from core.logger import get_logger
 

@@ -32,6 +32,11 @@ jobs:
           pip install -r requirements.txt
           pip install pyinstaller
 
+      - name: Run tests
+        run: |
+          pip install pytest
+          python -m pytest tests -v
+
       - name: Build EZLife (onedir combinado)
         working-directory: src
         run: pyinstaller --clean --noconfirm ezlife.spec
@@ -40,7 +45,7 @@ jobs:
         working-directory: src/dist/EZLife
         shell: pwsh
         run: |
-          $expected = @('EZLife_Config.exe', 'controlador.exe', 'EZLife_Browser.exe')
+          $expected = @('EZLife_Config.exe', 'controlador.exe', 'EZLife_Browser.exe', 'EZLife_Open.exe')
           $missing = @()
           foreach ($f in $expected) {
             if (-not (Test-Path $f)) { $missing += $f }
