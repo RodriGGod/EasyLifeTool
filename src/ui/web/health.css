@@ -9,7 +9,8 @@ body:not([data-section="defaults"]) .bottom-row {
 }
 
 body[data-section="health"] #healthPanel,
-body[data-section="uninstaller"] #uninstallerPanel {
+body[data-section="uninstaller"] #uninstallerPanel,
+body[data-section="drivers"] #driversPanel {
     display: flex;
     flex-direction: column;
     flex: 1;
@@ -440,4 +441,23 @@ input[type="text"].un-search {
     margin-bottom: 6px;
     font-size: 0.85rem;
     color: #fff;
+}
+
+/* --- DRIVERS --- */
+.dr-group {
+    margin: 10px 0 2px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+
+.health-bar.dr-more {
+    position: static;
+    margin-top: 14px;
+    gap: 8px;
+}
+
+#drList .health-item .health-open {
+    flex: 0 0 auto;
+    margin: 0 0 0 10px;
 }

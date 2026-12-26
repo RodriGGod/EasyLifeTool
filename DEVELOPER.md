@@ -33,6 +33,10 @@ src/
 │   │   ├── names.py           # Compares program names with folder names
 │   │   ├── rules.py           # What it is, what happens without it, recommendation
 │   │   └── leftovers.py       # What stays after uninstalling
+│   ├── drivers/               # Drivers
+│   │   ├── collectors.py      # Installed drivers; what Windows Update offers
+│   │   ├── rules.py           # Groups, makers' official pages, update next to installed
+│   │   └── installer.py       # Windows Update installs what the user confirmed
 │   └── browser/
 │       ├── detector.py        # Browser detection (registry)
 │       └── proxy.py           # Opens a URL with the current browser
@@ -165,6 +169,29 @@ Rules that keep it honest and safe:
 
 Everything is written to `uninstaller.log`.
 
+## Drivers
+
+`drivers.scan()` reads the installed drivers (`Win32_PnPSignedDriver`) and
+`drivers.search_updates()` asks Windows Update for driver updates. Both only read.
+
+- **Two sources only.** Updates come from Windows Update, which Microsoft checks
+  for the exact device. For the rest (graphics above all) EZLife opens the maker's
+  official page from `LINKS` in `rules.py`; pages are opened by id, never from
+  text read on the PC. No third-party driver catalogue.
+- **An old date is not a problem.** A driver is listed as updatable only when
+  Windows Update offers one. EZLife cannot see the newest version on a maker's
+  page and says so.
+- **Windows Update does the installing.** The administrator copy
+  (`--install-drivers`) searches again, takes only the ids that are still offered,
+  and leaves what Windows Update reported for each one in
+  `%ProgramData%\EZLifeTool\drivers-install.json`, with a one-time token so an old
+  report is never read as the new one. Nothing is ticked beforehand.
+
+To add a maker: a row in `LINKS` and its name in `_CHIP_MAKERS` (publishes its own
+drivers) or `_PC_MAKERS` (PC and motherboard makers).
+
+Everything is written to `drivers.log`.
+
 ## UI navigation
 
 The top bar lists the sections (`SECCIONES` in `ui/web/index.html`); the left
@@ -234,4 +261,4 @@ temporary file and swaps it in, and writers go through `update_category` /
 ## Logs
 
 `%APPDATA%\EZLifeTool\logs\` — one file per process (`daemon.log`, `opener.log`,
-`browser.log`, `config.log`, `registry.log`, `health.log`, `uninstaller.log`).
+`browser.log`, `config.log`, `registry.log`, `health.log`, `uninstaller.log`, `drivers.log`).

@@ -14,7 +14,7 @@ from core import file_assoc
 from core.paths import get_executable_path
 from modules.categories import CATEGORIES, get_category
 from modules.detector import detect_targets
-from modules import health, uninstaller
+from modules import drivers, health, uninstaller
 from ui.validation import build_updates
 from utils.process import restart_process
 
@@ -215,6 +215,29 @@ class ConfigAPI:
     def abrir_apps_instaladas(self):
         """Open the Windows list of installed apps."""
         os.startfile('ms-settings:appsfeatures')
+
+    def escanear_drivers(self):
+        """Installed drivers. Read only."""
+        return drivers.scan()
+
+    def buscar_drivers(self):
+        """Driver updates that Windows Update offers. Read only; can take minutes."""
+        return drivers.search_updates()
+
+    def instalar_drivers(self, ids):
+        """Let Windows Update install the driver updates the user confirmed."""
+        return drivers.install(ids)
+
+    def abrir_web_driver(self, link_id):
+        """Open the official download page of a maker."""
+        drivers.open_link(link_id)
+
+    def abrir_ajuste_drivers(self, page):
+        """Open Windows Update's optional updates, or Device Manager."""
+        os.startfile({
+            "optional": "ms-settings:windowsupdate-optionalupdates",
+            "devices": "devmgmt.msc",
+        }[page])
 
     def toggle_autostart(self, enable):
         """
