@@ -160,3 +160,12 @@ def test_real_scan(check_id):
     # Security Center, and whose Windows Update may be disabled)
     if check_id in ("startup", "disk", "temp"):
         assert result["status"] != "unknown", result["why"]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="reads a real Windows")
+def test_real_antivirus_details():
+    """Windows Server has no Security Center, but it does have Defender."""
+    details = collectors.antivirus_details()
+    print(details)
+    assert isinstance(details["products"], list)
+    assert rules.antivirus({"health": "good", **details})["status"] in ("ok", "tip")

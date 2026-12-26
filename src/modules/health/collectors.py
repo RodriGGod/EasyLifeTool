@@ -15,6 +15,10 @@ import time
 
 import psutil
 
+from core.logger import get_logger
+
+_log = get_logger('health')
+
 # --- Windows Security Center (wscapi.h) ---
 _WSC_FIREWALL = 0x1
 _WSC_ANTIVIRUS = 0x4
@@ -55,31 +59,39 @@ def _powershell(script, timeout):
 def _security_center(provider):
     """Health of a protection category, whichever product provides it."""
     health = ctypes.c_int(-1)
-    result = ctypes.windll.wscapi.WscGetSecurityProviderHealth(provider, ctypes.byref(health))
+    try:
+        result = ctypes.windll.wscapi.WscGetSecurityProviderHealth(provider, ctypes.byref(health))
+    except (OSError, AttributeError):
+        result = -1   # Windows Server does not include it
     if result != 0:
         # S_FALSE: the service is stopped and Windows answers "poor" by default
         raise RuntimeError("Windows Security Center is not available")
     return _WSC_HEALTH.get(health.value, "unknown")
 
 
+def antivirus_details():
+    """Names of the installed antivirus products and Defender's own dates."""
+    return _powershell(
+        "$p = @(); $d = $null; "
+        "try { $p = @(Get-CimInstance -Namespace root/SecurityCenter2 -ClassName AntiVirusProduct "
+        "-ErrorAction Stop | ForEach-Object { $_.displayName }) } catch { }; "
+        "try { $s = Get-CimInstance -Namespace root/Microsoft/Windows/Defender "
+        "-ClassName MSFT_MpComputerStatus -ErrorAction Stop; "
+        "$d = @{ realtime = $s.RealTimeProtectionEnabled; signature_age = $s.AntivirusSignatureAge; "
+        "quick_scan_age = $s.QuickScanAge; full_scan_age = $s.FullScanAge } } catch { }; "
+        "@{ products = $p; defender = $d } | ConvertTo-Json -Compress -Depth 4",
+        timeout=60,
+    )
+
+
 def antivirus():
     health = _security_center(_WSC_ANTIVIRUS)
-    details = {"products": [], "defender": None}
     try:
-        details = _powershell(
-            "$p = @(); $d = $null; "
-            "try { $p = @(Get-CimInstance -Namespace root/SecurityCenter2 -ClassName AntiVirusProduct "
-            "-ErrorAction Stop | ForEach-Object { $_.displayName }) } catch { }; "
-            "try { $s = Get-CimInstance -Namespace root/Microsoft/Windows/Defender "
-            "-ClassName MSFT_MpComputerStatus -ErrorAction Stop; "
-            "$d = @{ realtime = $s.RealTimeProtectionEnabled; signature_age = $s.AntivirusSignatureAge; "
-            "quick_scan_age = $s.QuickScanAge; full_scan_age = $s.FullScanAge } } catch { }; "
-            "@{ products = $p; defender = $d } | ConvertTo-Json -Compress -Depth 4",
-            timeout=60,
-        )
+        details = antivirus_details()
     except Exception:
         # The names and dates are extra; the health above is the answer.
-        pass
+        _log.exception("No se pudieron leer los detalles del antivirus")
+        details = {"products": [], "defender": None}
     return {"health": health, **details}
 
 
