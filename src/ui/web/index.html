@@ -72,7 +72,7 @@
     </div>
 
     <!-- Sección HEALTH: ocupa el sitio de la tarjeta y de la fila de guardar -->
-    <div class="health-panel">
+    <div class="health-panel" id="healthPanel">
         <div class="health-head">
             <div>
                 <div class="module-title" id="healthHeadline"></div>
@@ -81,6 +81,20 @@
             <button class="btn-save" id="btnScan" onclick="Health.scan()">START SCAN</button>
         </div>
         <div class="health-list" id="healthList"></div>
+    </div>
+
+    <!-- Sección UNINSTALLER: mismo sitio y mismo estilo que HEALTH -->
+    <div class="health-panel" id="uninstallerPanel">
+        <div class="health-head">
+            <div>
+                <div class="module-title" id="unHeadline"></div>
+                <div class="module-desc" id="unDesc"></div>
+            </div>
+            <button class="btn-save" id="btnPrograms" onclick="Uninstaller.scan()">START SCAN</button>
+        </div>
+        <input type="text" class="un-search" id="unSearch" placeholder="Search by name"
+            oninput="Uninstaller.renderList()">
+        <div class="health-list" id="unList"></div>
     </div>
     </div>
 
@@ -96,7 +110,7 @@
         </div>
     </div>
 
-    <!-- Ventana de confirmación, por encima de toda la app. La abre Health -->
+    <!-- Ventana de confirmación, por encima de toda la app. La abre confirmBox() (common.js) -->
     <dialog class="confirm-box" id="confirmBox">
         <div class="confirm-tag">CONFIRM</div>
         <div class="confirm-title" id="confirmTitle"></div>
@@ -116,7 +130,9 @@
         <span>EZLIFE.SYS // SINCE 2031</span>
     </div>
 
+    <script src="common.js"></script>
     <script src="health.js"></script>
+    <script src="uninstaller.js"></script>
     <script>
         // Una entrada por categoría: {id, nombre, descripcion, kind, extensiones, atajo, targets}
         let categorias = [];
@@ -126,7 +142,7 @@
         // `subtabs()` devuelve [{label, active, marked, select}] para la columna izquierda.
         const SECCIONES = [
             { id: 'health', nombre: 'Health', subtabs: () => Health.subtabs() },
-            { id: 'uninstaller', nombre: 'Uninstaller' },
+            { id: 'uninstaller', nombre: 'Uninstaller', subtabs: () => Uninstaller.subtabs() },
             { id: 'drivers', nombre: 'Drivers' },
             { id: 'defaults', nombre: 'Default apps', subtabs: subtabsCategorias },
         ];
@@ -167,6 +183,7 @@
         function renderizar() {
             renderizarNavegacion();
             if (seccion.id === 'health') Health.render();
+            else if (seccion.id === 'uninstaller') Uninstaller.render();
             else renderizarCategoria();
         }
 

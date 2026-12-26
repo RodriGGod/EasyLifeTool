@@ -13,13 +13,6 @@ const Health = (() => {
     let failures = {};          // id de check -> [{label, reason}] del último cambio
     let group = null;     // subpestaña elegida; null = todas
 
-    function el(tag, className, text) {
-        const node = document.createElement(tag);
-        if (className) node.className = className;
-        if (text !== undefined) node.textContent = text;
-        return node;
-    }
-
     async function load() {
         checks = await window.pywebview.api.get_salud_checks();
     }
@@ -107,29 +100,6 @@ const Health = (() => {
         return line;
     }
 
-    // Ventana centrada con lo que se va a hacer. Esc o Cancel = no.
-    function confirmBox(action, items, amount) {
-        const box = document.getElementById('confirmBox');
-        document.getElementById('confirmTitle').textContent = action.label + '?';
-        document.getElementById('confirmText').textContent = action.confirm;
-        document.getElementById('confirmYes').textContent = 'Yes, move (' + amount + ')';
-        const list = document.getElementById('confirmList');
-        list.innerHTML = '';
-        items.forEach(i => {
-            const line = el('div', 'health-item');
-            line.appendChild(el('span', 'health-label', i.label));
-            line.appendChild(el('span', 'health-value', i.value));
-            list.appendChild(line);
-        });
-        return new Promise(resolve => {
-            box.returnValue = '';
-            box.onclose = () => resolve(box.returnValue === 'yes');
-            document.getElementById('confirmYes').onclick = () => box.close('yes');
-            document.getElementById('confirmNo').onclick = () => box.close('');
-            box.showModal();
-        });
-    }
-
     // Qué carpetas y archivos hay dentro de un grupo
     function renderDetails(item) {
         const box = el('details', 'health-contents');
@@ -175,7 +145,10 @@ const Health = (() => {
             const btn = el('button', 'btn-copy-path health-open primary', action.label + (chosen.length ? ' (' + amount + ')' : ''));
             btn.disabled = !!applying || !chosen.length;
             btn.onclick = async () => {
-                if (await confirmBox(action, chosen, amount)) apply(check, action, chosen);
+                const yes = await confirmBox({
+                    title: action.label + '?', text: action.confirm, yes: 'Yes, move (' + amount + ')', items: chosen,
+                });
+                if (yes) apply(check, action, chosen);
             };
             bar.appendChild(btn);
         }
@@ -204,11 +177,6 @@ const Health = (() => {
         items.forEach(i => selected.delete(i.id));
         applying = null;
         renderizar();
-    }
-
-    function humanSize(bytes) {
-        const gb = bytes / 1024 ** 3;
-        return gb >= 1 ? gb.toFixed(1) + ' GB' : Math.round(bytes / 1024 ** 2) + ' MB';
     }
 
     function renderCheck(check) {

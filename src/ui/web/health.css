@@ -1,14 +1,15 @@
-/* --- SECCIÓN HEALTH (escaneo de salud del PC) --- */
+/* --- PANEL DE HEALTH Y UNINSTALLER --- */
 .health-panel {
     display: none;
 }
 
-body[data-section="health"] .module-row,
-body[data-section="health"] .bottom-row {
+body:not([data-section="defaults"]) .module-row,
+body:not([data-section="defaults"]) .bottom-row {
     display: none;
 }
 
-body[data-section="health"] .health-panel {
+body[data-section="health"] #healthPanel,
+body[data-section="uninstaller"] #uninstallerPanel {
     display: flex;
     flex-direction: column;
     flex: 1;
@@ -24,7 +25,7 @@ body[data-section="health"] .health-panel {
 }
 
 /* Pocas subpestañas: no se estiran hasta el alto del panel */
-body[data-section="health"] .cat-tab {
+body:not([data-section="defaults"]) .cat-tab {
     flex: 0 0 36px;
 }
 
@@ -394,4 +395,49 @@ div.health-item {
     background: #fff;
     color: #000;
     box-shadow: none;
+}
+
+/* --- UNINSTALLER --- */
+input[type="text"].un-search {
+    width: 100%;
+    box-sizing: border-box;
+    margin-top: 10px;
+    padding: 7px 10px;
+    font-size: 0.75rem;
+    font-weight: 400;
+    text-align: left;
+}
+
+.un-program .health-name {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.un-program .health-summary {
+    flex: 0 0 auto;
+    text-align: right;
+}
+
+.un-note {
+    margin: 0 0 6px;
+    font-size: 0.72rem;
+    line-height: 1.45;
+    color: #bbb;
+}
+
+/* Lo que está pasando ahora: desinstalación en marcha y restos */
+.un-current {
+    margin-top: 12px;
+    padding: 12px;
+    border: 1px solid #fff;
+    font-size: 0.72rem;
+    line-height: 1.45;
+    color: #bbb;
+}
+
+.un-current-title {
+    margin-bottom: 6px;
+    font-size: 0.85rem;
+    color: #fff;
 }

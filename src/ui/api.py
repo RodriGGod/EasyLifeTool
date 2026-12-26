@@ -14,7 +14,7 @@ from core import file_assoc
 from core.paths import get_executable_path
 from modules.categories import CATEGORIES, get_category
 from modules.detector import detect_targets
-from modules import health
+from modules import health, uninstaller
 from ui.validation import build_updates
 from utils.process import restart_process
 
@@ -191,6 +191,30 @@ class ConfigAPI:
     def abrir_ajuste_salud(self, check_id):
         """Open the Windows Settings page related to a health check."""
         os.startfile(health.settings_uri(check_id))
+
+    def listar_programas(self):
+        """Installed programs with their explanation. Read only; can take a while."""
+        return uninstaller.scan()
+
+    def desinstalar_programa(self, program_id):
+        """Open the uninstaller of a program that the user confirmed."""
+        return uninstaller.start(program_id)
+
+    def estado_desinstalacion(self):
+        """Is the uninstaller still open, and the program still installed?"""
+        return uninstaller.status()
+
+    def listar_restos(self):
+        """What the program just uninstalled left behind."""
+        return uninstaller.list_leftovers()
+
+    def borrar_restos(self, ids):
+        """Send the chosen leftovers to the Recycle Bin."""
+        return uninstaller.remove_leftovers(ids)
+
+    def abrir_apps_instaladas(self):
+        """Open the Windows list of installed apps."""
+        os.startfile('ms-settings:appsfeatures')
 
     def toggle_autostart(self, enable):
         """
