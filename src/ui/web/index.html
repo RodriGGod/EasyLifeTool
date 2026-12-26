@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>EZLife Tool</title>
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="health.css">
 </head>
 
 <body>
@@ -67,6 +68,18 @@
             </div>
         </div>
     </div>
+
+    <!-- Sección HEALTH: ocupa el sitio de la tarjeta y de la fila de guardar -->
+    <div class="health-panel">
+        <div class="health-head">
+            <div>
+                <div class="module-title" id="healthHeadline"></div>
+                <div class="module-desc">Read only: the scan changes nothing on your PC.</div>
+            </div>
+            <button class="btn-save" id="btnScan" onclick="Health.scan()">START SCAN</button>
+        </div>
+        <div class="health-list" id="healthList"></div>
+    </div>
     </div>
 
 
@@ -89,6 +102,7 @@
         <span>EZLIFE.SYS // SINCE 2031</span>
     </div>
 
+    <script src="health.js"></script>
     <script>
         // Una entrada por categoría: {id, nombre, descripcion, kind, extensiones, atajo, targets}
         let categorias = [];
@@ -132,11 +146,12 @@
             categorias.forEach((c, index) => {
                 const btn = document.createElement('button');
                 const enUso = c.targets.some(t => t.checked);
-                btn.className = 'cat-tab' + (index === actual ? ' active' : '') + (enUso ? ' in-use' : '');
+                btn.className = 'cat-tab' + (index === actual && !Health.isVisible() ? ' active' : '') + (enUso ? ' in-use' : '');
                 btn.textContent = c.nombre;
-                btn.onclick = () => { actual = index; renderizar(); };
+                btn.onclick = () => { Health.hide(); actual = index; renderizar(); };
                 tabs.appendChild(btn);
             });
+            Health.addTab(tabs);
 
             // Tarjeta de la categoría elegida
             const c = cat();

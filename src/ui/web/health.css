@@ -1,0 +1,186 @@
+/* --- SECCIÓN HEALTH (escaneo de salud del PC) --- */
+.health-panel {
+    display: none;
+}
+
+.view-health .module-row,
+.view-health .bottom-row {
+    display: none;
+}
+
+.view-health .health-panel {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    box-sizing: border-box;
+    /* Lo que queda entre la cabecera y la línea de telemetría */
+    height: calc(100vh - 235px);
+    min-height: 230px;
+    background: var(--card-bg);
+    border: 1px solid #333;
+    padding: 16px;
+    -webkit-app-region: no-drag;
+}
+
+.view-health .cat-tabs {
+    align-self: flex-start;
+    height: 285px;
+}
+
+/* Separada de las categorías de atajos: es otra sección */
+.health-tab {
+    margin-top: 8px;
+}
+
+.health-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #333;
+}
+
+.health-head .btn-save {
+    width: auto;
+    flex: 0 0 auto;
+    padding: 12px 18px;
+    font-size: 0.75rem;
+    letter-spacing: 2px;
+}
+
+.health-head .btn-save:disabled {
+    color: var(--text-muted);
+    border-color: #444;
+    background: #000;
+    box-shadow: none;
+    cursor: default;
+}
+
+.health-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 6px;
+}
+
+.health-list::-webkit-scrollbar {
+    width: 4px;
+}
+
+.health-list::-webkit-scrollbar-thumb {
+    background: #333;
+}
+
+.health-group {
+    margin: 14px 0 4px;
+    font-size: 0.7rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+
+.health-check {
+    border-bottom: 1px solid #1a1a1a;
+}
+
+.health-check summary {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    padding: 9px 0;
+    font-size: 0.8rem;
+    cursor: pointer;
+    list-style: none;
+}
+
+.health-check summary::-webkit-details-marker {
+    display: none;
+}
+
+.health-check summary:hover .health-name {
+    color: var(--accent);
+}
+
+.health-check.status-idle summary,
+.health-check.status-running summary {
+    cursor: default;
+}
+
+.health-status {
+    flex: 0 0 66px;
+    font-size: 0.65rem;
+    letter-spacing: 1px;
+    color: var(--text-muted);
+}
+
+.status-ok .health-status {
+    color: var(--accent);
+}
+
+.status-tip .health-status {
+    color: #fff;
+}
+
+/* Lo que conviene revisar, en vídeo inverso: la paleta es solo blanco, negro y verde */
+.status-warn .health-status {
+    color: #000;
+    background: #fff;
+    text-align: center;
+    font-weight: 700;
+}
+
+.status-running .health-status {
+    animation: pulse 1.2s infinite;
+}
+
+.health-name {
+    flex: 0 0 130px;
+}
+
+.health-summary {
+    flex: 1;
+    min-width: 0;
+    color: #bbb;
+}
+
+.health-body {
+    padding: 2px 0 12px 78px;
+    font-size: 0.72rem;
+    line-height: 1.45;
+    color: #bbb;
+}
+
+.health-body p {
+    margin: 0 0 6px;
+}
+
+.health-body .health-advice {
+    color: #fff;
+}
+
+.health-item {
+    display: flex;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 4px 0;
+    border-top: 1px dashed #222;
+    overflow-wrap: anywhere;
+}
+
+.health-item.flag {
+    color: #fff;
+    font-weight: 700;
+}
+
+.health-value {
+    flex: 0 0 auto;
+}
+
+.health-open {
+    width: auto;
+    margin-top: 10px;
+    padding: 6px 12px;
+    color: #bbb;
+}
