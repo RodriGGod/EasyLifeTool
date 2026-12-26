@@ -15,6 +15,7 @@ from core.paths import get_executable_path
 from modules.categories import CATEGORIES, get_category
 from modules.detector import detect_targets
 from modules import drivers, health, uninstaller
+from modules.boosters import game, streaming
 from ui.validation import build_updates
 from utils.process import restart_process
 
@@ -238,6 +239,34 @@ class ConfigAPI:
             "optional": "ms-settings:windowsupdate-optionalupdates",
             "devices": "devmgmt.msc",
         }[page])
+
+    def escanear_juego(self):
+        """Apps open now that could be closed to play. Read only."""
+        return game.scan()
+
+    def cerrar_para_jugar(self, ids):
+        """Close the apps that the user selected and confirmed."""
+        return game.close(ids)
+
+    def get_streaming(self):
+        """The streaming set-up and the streaming apps found on this PC."""
+        return streaming.get()
+
+    def anadir_streaming(self, ruta, nombre="", args=""):
+        """Add a program, shortcut or web page to the streaming set-up."""
+        return streaming.add(ruta, nombre, args)
+
+    def quitar_streaming(self, app_id):
+        """Take an entry out of the streaming set-up."""
+        return streaming.remove(app_id)
+
+    def activar_streaming(self, app_id, active):
+        """Switch an entry of the streaming set-up on or off."""
+        return streaming.set_active(app_id, active)
+
+    def iniciar_streaming(self):
+        """Open everything that is switched on in the streaming set-up."""
+        return streaming.start()
 
     def toggle_autostart(self, enable):
         """

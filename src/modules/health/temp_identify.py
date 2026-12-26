@@ -90,8 +90,8 @@ def identify(entry, company_of=None):
     return _answer("unknown", entry["name"], "EZLife cannot tell which program made it.")
 
 
-def file_company(path):
-    """CompanyName from the version data of an .exe or .dll, or None."""
+def file_company(path, field="CompanyName"):
+    """CompanyName (or another text field) from the version data of an .exe or .dll, or None."""
     version = ctypes.WinDLL("version")
     size = version.GetFileVersionInfoSizeW(ctypes.c_wchar_p(path), None)
     if not size:
@@ -109,7 +109,7 @@ def file_company(path):
     if not address or length < 4:
         return None
     language, codepage = (ctypes.c_uint16 * 2).from_address(address)
-    address, _ = query(rf"\StringFileInfo\{language:04x}{codepage:04x}\CompanyName")
+    address, _ = query(rf"\StringFileInfo\{language:04x}{codepage:04x}\{field}")
     return (ctypes.wstring_at(address).strip() or None) if address else None
 
 

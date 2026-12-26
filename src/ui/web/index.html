@@ -110,6 +110,24 @@
             oninput="Drivers.renderList()">
         <div class="health-list" id="drList"></div>
     </div>
+
+    <!-- Sección BOOSTERS: mismo sitio y mismo estilo -->
+    <div class="health-panel" id="boostersPanel">
+        <div class="health-head">
+            <div>
+                <div class="module-title" id="boHeadline"></div>
+                <div class="module-desc" id="boDesc"></div>
+            </div>
+            <button class="btn-save" id="btnBooster" onclick="Boosters.main()">START SCAN</button>
+        </div>
+        <div class="bo-add" id="boAdd">
+            <input type="text" class="un-search" id="boNew" placeholder="Web page (https://...) or path of an app"
+                onkeydown="if (event.key === 'Enter') Boosters.addTyped()">
+            <button class="btn-copy-path health-open" onclick="Boosters.addTyped()">ADD</button>
+            <button class="btn-copy-path health-open" onclick="Boosters.browse()">BROWSE .EXE</button>
+        </div>
+        <div class="health-list" id="boList"></div>
+    </div>
     </div>
 
 
@@ -148,6 +166,7 @@
     <script src="health.js"></script>
     <script src="uninstaller.js"></script>
     <script src="drivers.js"></script>
+    <script src="boosters.js"></script>
     <script>
         // Una entrada por categoría: {id, nombre, descripcion, kind, extensiones, atajo, targets}
         let categorias = [];
@@ -159,6 +178,7 @@
             { id: 'health', nombre: 'Health', subtabs: () => Health.subtabs() },
             { id: 'uninstaller', nombre: 'Uninstaller', subtabs: () => Uninstaller.subtabs() },
             { id: 'drivers', nombre: 'Drivers', subtabs: () => Drivers.subtabs() },
+            { id: 'boosters', nombre: 'Boosters', subtabs: () => Boosters.subtabs() },
             { id: 'defaults', nombre: 'Default apps', subtabs: subtabsCategorias },
         ];
         let seccion = SECCIONES[0];
@@ -192,6 +212,7 @@
             });
 
             await Health.load();
+            await Boosters.load();
             renderizar();
         });
 
@@ -200,6 +221,7 @@
             if (seccion.id === 'health') Health.render();
             else if (seccion.id === 'uninstaller') Uninstaller.render();
             else if (seccion.id === 'drivers') Drivers.render();
+            else if (seccion.id === 'boosters') Boosters.render();
             else renderizarCategoria();
         }
 
