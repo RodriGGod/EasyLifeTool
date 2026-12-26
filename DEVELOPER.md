@@ -27,6 +27,12 @@ src/
 │   │   ├── temp_files.py      # Temporary files: measure, group, recycle
 │   │   ├── temp_identify.py   # What a temporary folder is, and how safe to remove
 │   │   └── rules.py           # Data -> status + recommendation (pure functions)
+│   ├── uninstaller/           # Installed programs
+│   │   ├── programs.py        # Reads the registry list, folders and sizes
+│   │   ├── usage.py           # When a program was last opened
+│   │   ├── names.py           # Compares program names with folder names
+│   │   ├── rules.py           # What it is, what happens without it, recommendation
+│   │   └── leftovers.py       # What stays after uninstalling
 │   └── browser/
 │       ├── detector.py        # Browser detection (registry)
 │       └── proxy.py           # Opens a URL with the current browser
@@ -38,6 +44,8 @@ src/
 │
 ├── utils/
 │   ├── process.py             # Process management
+│   ├── elevation.py           # Starts programs, or EZLife itself as administrator
+│   ├── recycle.py             # Recycle Bin
 │   └── tooltip.py             # Visual feedback
 │
 ├── ezlife.spec                # Combined onedir build spec (4 exes, shared _internal)
@@ -135,12 +143,35 @@ Keep messages factual: a measured value and its reason. No scores and no
 inflated counts (Microsoft classifies tools that exaggerate PC problems as
 unwanted software).
 
+## Uninstaller
+
+`uninstaller.scan()` reads the same registry list as Windows' "Installed apps",
+without the Microsoft Store ones. To teach it about a program, add a row to a table
+in `rules.py`: `KNOWN` (what it is and what happens without it), `SYSTEM` (others
+need it, never recommended), `RETIRED` (with the maker's end of support) or `EXTRAS`.
+
+Rules that keep it honest and safe:
+
+- **A recommendation has a reason.** Size alone is not one. "Not opened" needs a
+  date from Windows (`UserAssist`) or Steam; no date is shown as "not known".
+- **The program's own uninstaller does the job**, with its window. EZLife adds no
+  silent options. `status()` follows the processes it starts and whether the program
+  is still in the Windows list, because many uninstallers exit and leave a copy working.
+- **Leftovers** are folders and shortcuts with exactly the program's name
+  (`names.py`), in fixed places, and not used by another installed program. Nothing
+  is ticked beforehand and everything goes to the Recycle Bin. The registry is not cleaned.
+- The administrator copy (`--recycle-leftovers`) looks for the leftovers again and
+  ignores any other path it is given.
+
+Everything is written to `uninstaller.log`.
+
 ## UI navigation
 
 The top bar lists the sections (`SECCIONES` in `ui/web/index.html`); the left
 column shows the sub-tabs of the active one. A section without `subtabs` is
 drawn disabled, marked "Soon". To add one: give it `subtabs()`, draw its panel
 in `renderizar()`, and show it from CSS with `body[data-section="<id>"]`.
+`common.js` has what sections share: `el()`, `humanSize()` and `confirmBox()`.
 
 ## Building
 
@@ -203,4 +234,4 @@ temporary file and swaps it in, and writers go through `update_category` /
 ## Logs
 
 `%APPDATA%\EZLifeTool\logs\` — one file per process (`daemon.log`, `opener.log`,
-`browser.log`, `config.log`, `registry.log`).
+`browser.log`, `config.log`, `registry.log`, `health.log`, `uninstaller.log`).

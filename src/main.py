@@ -7,6 +7,7 @@ import sys
 from core.paths import get_web_dir
 from core.logger import get_logger
 from modules.health import startup
+from modules.uninstaller import leftovers
 from ui.api import ConfigAPI
 
 log = get_logger('config')
@@ -16,6 +17,11 @@ def main():
     # Copia elevada y sin ventana: solo cambia programas de inicio y termina
     if len(sys.argv) > 2 and sys.argv[1] == startup.ELEVATED_ARG:
         startup.set_machine_enabled(sys.argv[2:])
+        return
+
+    # Igual, para mandar a la papelera los restos de un programa desinstalado
+    if len(sys.argv) > 4 and sys.argv[1] == leftovers.ELEVATED_ARG:
+        leftovers.recycle_machine(sys.argv[2:])
         return
 
     import webview

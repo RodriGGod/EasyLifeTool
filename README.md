@@ -8,6 +8,7 @@ EZLife Tool is a context switching utility designed to make managing multiple br
 - **More than browsers**: The same switch for code editors, video players, image viewers, PDF readers and music players. Each category has its own list of apps and its own hotkey.
 - **Custom Shortcuts**: Define your preferred key combination per category (default for browsers: `Alt Gr + B`).
 - **PC health scan**: The HEALTH section checks antivirus, firewall, pending updates, startup programs, disk space and temporary files. It explains what it finds, and lets you turn startup programs off (or back on) and send old temporary files to the Recycle Bin, grouped by what they are and how safe they are to remove. Nothing changes unless you choose it.
+- **Uninstaller**: The UNINSTALLER section lists what is installed, explains what each thing is and what happens without it, and suggests what to consider removing, always with the reason. It opens the program's own uninstaller after you confirm, and then shows the folders and shortcuts left behind so you can choose which go to the Recycle Bin.
 - **Tray Application**: Runs silently in the system tray (`controlador.exe`).
 - **Configuration GUI**: Easy-to-use interface (`EZLife_Config.exe`) to manage your apps and settings.
 - **Auto-Start**: Option to launch automatically with Windows.
