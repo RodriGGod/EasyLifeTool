@@ -7,6 +7,7 @@ EZLife Tool is a context switching utility designed to make managing multiple br
 - **Context Switching**: Quickly toggle between different browsers (e.g., Brave, Opera GX, Chrome) with a global hotkey.
 - **More than browsers**: The same switch for code editors, video players, image viewers, PDF readers and music players. Each category has its own list of apps and its own hotkey.
 - **Custom Shortcuts**: Define your preferred key combination per category (default for browsers: `Alt Gr + B`).
+- **PC health scan**: The HEALTH section checks antivirus, firewall, pending updates, startup programs, disk space and temporary files. It explains what it finds, and lets you turn startup programs off (or back on) and send old temporary files to the Recycle Bin, grouped by what they are and how safe they are to remove. Nothing changes unless you choose it.
 - **Tray Application**: Runs silently in the system tray (`controlador.exe`).
 - **Configuration GUI**: Easy-to-use interface (`EZLife_Config.exe`) to manage your apps and settings.
 - **Auto-Start**: Option to launch automatically with Windows.
@@ -18,7 +19,7 @@ Windows does not let a program change your default apps for you. EZLife works
 around that the supported way: you make **EZLife** the default once, and EZLife
 forwards every link or file to whichever app is currently selected.
 
-1. Open **EZLife Tool**, pick a category tab, tick the apps you want to rotate between and press **INITIALIZE CONFIG**.
+1. Open **EZLife Tool**, go to DEFAULT APPS, pick a category on the left, tick the apps you want to rotate between and press **INITIALIZE CONFIG**.
 2. Press **OPEN DEFAULT APPS**. Windows Settings opens on the EZLife entry for that category (e.g. *EZLife Video*). Set it as default for the file types you want. This is a one-time step per file type.
 3. From then on, the category's hotkey rotates the app. A small tooltip shows which one is now active.
 

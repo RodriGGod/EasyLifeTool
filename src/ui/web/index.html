@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>EZLife Tool</title>
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="health.css">
 </head>
 
 <body>
@@ -25,7 +26,9 @@
     <h1 class="glitch" data-text="EZLIFE" style="margin-top: 10px;">EZLIFE</h1>
     <h4>by RodriGGod</h4>
 
-    <!-- Una pestaña por categoría, a la izquierda; la tarjeta muestra la categoría elegida -->
+    <!-- Arriba, los apartados; a la izquierda, las subpestañas del apartado activo -->
+    <div class="section-bar" id="sectionBar"></div>
+
     <div class="cat-layout">
     <div class="cat-tabs" id="catTabs"></div>
 
@@ -67,6 +70,18 @@
             </div>
         </div>
     </div>
+
+    <!-- Sección HEALTH: ocupa el sitio de la tarjeta y de la fila de guardar -->
+    <div class="health-panel">
+        <div class="health-head">
+            <div>
+                <div class="module-title" id="healthHeadline"></div>
+                <div class="module-desc">Scanning only reads. Nothing changes unless you choose it.</div>
+            </div>
+            <button class="btn-save" id="btnScan" onclick="Health.scan()">START SCAN</button>
+        </div>
+        <div class="health-list" id="healthList"></div>
+    </div>
     </div>
 
 
@@ -81,6 +96,18 @@
         </div>
     </div>
 
+    <!-- Ventana de confirmación, por encima de toda la app. La abre Health -->
+    <dialog class="confirm-box" id="confirmBox">
+        <div class="confirm-tag">CONFIRM</div>
+        <div class="confirm-title" id="confirmTitle"></div>
+        <div class="confirm-list" id="confirmList"></div>
+        <p id="confirmText"></p>
+        <div class="confirm-buttons">
+            <button class="btn-save confirm-no" id="confirmNo" autofocus>Cancel</button>
+            <button class="btn-save" id="confirmYes"></button>
+        </div>
+    </dialog>
+
     <!-- ===== TELEMETRÍA HUD (cosmética) ===== -->
     <div class="hud-footer" aria-hidden="true">
         <span>TASKS: 02</span>
@@ -89,10 +116,21 @@
         <span>EZLIFE.SYS // SINCE 2031</span>
     </div>
 
+    <script src="health.js"></script>
     <script>
         // Una entrada por categoría: {id, nombre, descripcion, kind, extensiones, atajo, targets}
         let categorias = [];
         let actual = 0;   // índice de la categoría que se está viendo
+
+        // Apartados de la barra superior. Sin `subtabs`: todavía no existe y sale desactivado.
+        // `subtabs()` devuelve [{label, active, marked, select}] para la columna izquierda.
+        const SECCIONES = [
+            { id: 'health', nombre: 'Health', subtabs: () => Health.subtabs() },
+            { id: 'uninstaller', nombre: 'Uninstaller' },
+            { id: 'drivers', nombre: 'Drivers' },
+            { id: 'defaults', nombre: 'Default apps', subtabs: subtabsCategorias },
+        ];
+        let seccion = SECCIONES[0];
 
         function cat() { return categorias[actual]; }
 
@@ -122,23 +160,58 @@
                 return { ...c, targets: targets };
             });
 
+            await Health.load();
             renderizar();
         });
 
         function renderizar() {
-            // Pestañas
-            const tabs = document.getElementById('catTabs');
-            tabs.innerHTML = "";
-            categorias.forEach((c, index) => {
+            renderizarNavegacion();
+            if (seccion.id === 'health') Health.render();
+            else renderizarCategoria();
+        }
+
+        function renderizarNavegacion() {
+            document.body.dataset.section = seccion.id;   // el CSS muestra solo su panel
+
+            const barra = document.getElementById('sectionBar');
+            barra.innerHTML = "";
+            SECCIONES.forEach(s => {
                 const btn = document.createElement('button');
-                const enUso = c.targets.some(t => t.checked);
-                btn.className = 'cat-tab' + (index === actual ? ' active' : '') + (enUso ? ' in-use' : '');
-                btn.textContent = c.nombre;
-                btn.onclick = () => { actual = index; renderizar(); };
-                tabs.appendChild(btn);
+                btn.className = 'section-tab' + (s === seccion ? ' active' : '');
+                btn.textContent = s.nombre;
+                btn.disabled = !s.subtabs;
+                if (!s.subtabs) {
+                    const pronto = document.createElement('span');
+                    pronto.className = 'section-soon';
+                    pronto.textContent = 'Soon';
+                    btn.appendChild(pronto);
+                }
+                btn.onclick = () => { seccion = s; renderizar(); };
+                barra.appendChild(btn);
             });
 
-            // Tarjeta de la categoría elegida
+            const tabs = document.getElementById('catTabs');
+            tabs.innerHTML = "";
+            seccion.subtabs().forEach(t => {
+                const btn = document.createElement('button');
+                btn.className = 'cat-tab' + (t.active ? ' active' : '') + (t.marked ? ' in-use' : '');
+                btn.textContent = t.label;
+                btn.onclick = () => { t.select(); renderizar(); };
+                tabs.appendChild(btn);
+            });
+        }
+
+        function subtabsCategorias() {
+            return categorias.map((c, index) => ({
+                label: c.nombre,
+                active: index === actual,
+                marked: c.targets.some(t => t.checked),
+                select: () => { actual = index; },
+            }));
+        }
+
+        // Tarjeta de la categoría elegida
+        function renderizarCategoria() {
             const c = cat();
             const esNavegador = c.kind === 'url';
             document.getElementById('catTitle').textContent = c.nombre;

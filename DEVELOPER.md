@@ -21,6 +21,12 @@ src/
 │   ├── detector.py            # Finds installed apps per category
 │   ├── switcher.py            # CategoryModule: rotation + hotkey + tooltip
 │   ├── opener.py              # Opens a file with the category's current app
+│   ├── health/                # PC health scan
+│   │   ├── collectors.py      # Reads Windows, returns plain data
+│   │   ├── startup.py         # Startup programs: list, turn on/off
+│   │   ├── temp_files.py      # Temporary files: measure, group, recycle
+│   │   ├── temp_identify.py   # What a temporary folder is, and how safe to remove
+│   │   └── rules.py           # Data -> status + recommendation (pure functions)
 │   └── browser/
 │       ├── detector.py        # Browser detection (registry)
 │       └── proxy.py           # Opens a URL with the current browser
@@ -86,6 +92,55 @@ Add one entry to `CATEGORIES` in `modules/categories.py`:
 and, optionally, its well-known apps to `KNOWN_APPS` in `modules/detector.py`.
 The UI tab, the hotkey, the opener and the Windows registration all follow from
 that entry. `tests/test_categories.py` checks the uniqueness rules.
+
+## PC health scan
+
+Scanning is read only. Changes go through `run_action()`, with the ids of the
+items the user chose. Startup programs have a switch each, applied at once because
+it can be undone there; the rest is ticked and confirmed in a dialog:
+
+- **Startup programs** are turned off like Task Manager does it, with a mark in
+  `StartupApproved`. The entry is never deleted, so it can be turned back on.
+  Machine-wide entries need administrator: `utils/elevation.py` starts a hidden
+  copy of `EZLife_Config` as administrator (`--set-startup`) that does only that,
+  with one Windows prompt. The result is read back from
+  the registry, not assumed.
+- **Temporary files** go to the Recycle Bin. Only what has not changed or been
+  created in the last 7 days is offered, and that is checked again when removing.
+  A folder with something open is left whole. Ids are matched against a fresh
+  listing and never used as paths.
+
+`temp_identify.py` decides what each temporary folder is: by name patterns known
+for certain, then by its content (personal file types, company in the version data
+of its programs). Add a pattern to `KNOWN_FOLDERS` as "safe" only when the
+program is known to recreate or no longer need it. Whatever is not recognised is
+shown as "Not identified" and never recommended.
+
+Every change is written to `health.log`.
+
+| Check | Source |
+|---|---|
+| Antivirus, firewall | `WscGetSecurityProviderHealth` (covers third-party products); Defender dates from `MSFT_MpComputerStatus` |
+| Updates | Windows Update Agent search, drivers excluded |
+| Startup programs | `Run` keys and Startup folders, with the on/off state Task Manager stores in `StartupApproved`. Store apps and scheduled tasks are not listed |
+| Disk space | Fixed drives |
+| Temporary files | Top-level folders of the user and Windows temp folders, plus the size of the Recycle Bin |
+
+To add a check: a collector that returns data or raises, a rule that returns
+`status` / `summary` / `why` / `advice` / `items`, and an entry in `CHECKS`
+(`modules/health/__init__.py`). The UI follows from that entry. A collector that
+raises is shown as "could not be checked", never as OK.
+
+Keep messages factual: a measured value and its reason. No scores and no
+inflated counts (Microsoft classifies tools that exaggerate PC problems as
+unwanted software).
+
+## UI navigation
+
+The top bar lists the sections (`SECCIONES` in `ui/web/index.html`); the left
+column shows the sub-tabs of the active one. A section without `subtabs` is
+drawn disabled, marked "Soon". To add one: give it `subtabs()`, draw its panel
+in `renderizar()`, and show it from CSS with `body[data-section="<id>"]`.
 
 ## Building
 

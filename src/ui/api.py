@@ -14,6 +14,7 @@ from core import file_assoc
 from core.paths import get_executable_path
 from modules.categories import CATEGORIES, get_category
 from modules.detector import detect_targets
+from modules import health
 from ui.validation import build_updates
 from utils.process import restart_process
 
@@ -174,6 +175,22 @@ class ConfigAPI:
             except Exception:
                 _log.exception(f"Error registrando {cat_id} en Windows")
         os.startfile(uri)
+
+    def get_salud_checks(self):
+        """List the health checks, without running them."""
+        return health.list_checks()
+
+    def ejecutar_salud_check(self, check_id):
+        """Run one health check. Read only; can take minutes (Windows Update)."""
+        return health.run_check(check_id)
+
+    def aplicar_salud(self, check_id, action_id, ids):
+        """Apply a change to the items the user selected and confirmed."""
+        return health.run_action(check_id, action_id, ids)
+
+    def abrir_ajuste_salud(self, check_id):
+        """Open the Windows Settings page related to a health check."""
+        os.startfile(health.settings_uri(check_id))
 
     def toggle_autostart(self, enable):
         """

@@ -853,3 +853,57 @@ h4 {
 .cat-layout .list-item label span {
     display: block;
 }
+
+/* --- BARRA SUPERIOR DE APARTADOS (encima de la línea) --- */
+h4 {
+    border-bottom: none;
+    padding-bottom: 0;
+}
+
+.section-bar {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 14px;
+    border-bottom: 1px solid #333;
+}
+
+.section-tab {
+    flex: 1;
+    background: transparent;
+    border: 1px solid transparent;
+    border-bottom: 2px solid transparent;
+    color: #bbb;
+    padding: 10px 6px;
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.section-tab:hover:enabled {
+    color: #fff;
+    border-bottom-color: #fff;
+}
+
+.section-tab.active,
+.section-tab.active:hover {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+}
+
+.section-tab:disabled {
+    color: #777;
+    cursor: default;
+}
+
+.section-soon {
+    margin-left: 8px;
+    padding: 1px 5px;
+    border: 1px solid #444;
+    font-size: 0.55rem;
+    font-weight: 400;
+}

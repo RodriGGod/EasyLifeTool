@@ -1,0 +1,397 @@
+/* --- SECCIÓN HEALTH (escaneo de salud del PC) --- */
+.health-panel {
+    display: none;
+}
+
+body[data-section="health"] .module-row,
+body[data-section="health"] .bottom-row {
+    display: none;
+}
+
+body[data-section="health"] .health-panel {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    box-sizing: border-box;
+    /* Lo que queda entre la cabecera y la línea de telemetría */
+    height: calc(100vh - 275px);
+    min-height: 230px;
+    background: var(--card-bg);
+    border: 1px solid #333;
+    padding: 16px;
+    -webkit-app-region: no-drag;
+}
+
+/* Pocas subpestañas: no se estiran hasta el alto del panel */
+body[data-section="health"] .cat-tab {
+    flex: 0 0 36px;
+}
+
+.health-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #333;
+}
+
+.health-head .btn-save {
+    width: auto;
+    flex: 0 0 auto;
+    padding: 12px 18px;
+    font-size: 0.75rem;
+    letter-spacing: 2px;
+}
+
+.health-head .btn-save:disabled {
+    color: var(--text-muted);
+    border-color: #444;
+    background: #000;
+    box-shadow: none;
+    cursor: default;
+}
+
+.health-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 6px;
+}
+
+.health-list::-webkit-scrollbar {
+    width: 4px;
+}
+
+.health-list::-webkit-scrollbar-thumb {
+    background: #333;
+}
+
+.health-group {
+    margin: 14px 0 4px;
+    font-size: 0.7rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+
+.health-check {
+    border-bottom: 1px solid #1a1a1a;
+}
+
+.health-check summary {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    padding: 9px 0;
+    font-size: 0.8rem;
+    cursor: pointer;
+    list-style: none;
+}
+
+.health-check summary::-webkit-details-marker {
+    display: none;
+}
+
+.health-check summary:hover .health-name {
+    color: var(--accent);
+}
+
+.health-check.status-idle summary,
+.health-check.status-running summary {
+    cursor: default;
+}
+
+.health-status {
+    flex: 0 0 66px;
+    font-size: 0.65rem;
+    letter-spacing: 1px;
+    color: var(--text-muted);
+}
+
+.status-ok .health-status {
+    color: var(--accent);
+}
+
+.status-tip .health-status {
+    color: #fff;
+}
+
+/* Lo que conviene revisar, en vídeo inverso: la paleta es solo blanco, negro y verde */
+.status-warn .health-status {
+    color: #000;
+    background: #fff;
+    text-align: center;
+    font-weight: 700;
+}
+
+.status-running .health-status {
+    animation: pulse 1.2s infinite;
+}
+
+.health-name {
+    flex: 0 0 130px;
+}
+
+.health-summary {
+    flex: 1;
+    min-width: 0;
+    color: #bbb;
+}
+
+.health-body {
+    padding: 2px 0 12px 78px;
+    font-size: 0.72rem;
+    line-height: 1.45;
+    color: #bbb;
+}
+
+.health-body p {
+    margin: 0 0 6px;
+}
+
+.health-body .health-advice {
+    color: #fff;
+}
+
+.health-item {
+    display: flex;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 4px 0;
+    border-top: 1px dashed #222;
+    overflow-wrap: anywhere;
+}
+
+.health-item.flag {
+    color: #fff;
+    font-weight: 700;
+}
+
+.health-value {
+    flex: 0 0 auto;
+}
+
+.health-open {
+    width: auto;
+    margin-top: 10px;
+    padding: 6px 12px;
+    color: #bbb;
+}
+
+/* --- ELEGIR Y CONFIRMAR CAMBIOS --- */
+label.health-item {
+    margin: 0;
+    align-items: center;
+    font-size: inherit;
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+    color: inherit;
+    cursor: pointer;
+}
+
+label.health-item.flag {
+    color: #fff;
+    font-weight: 700;
+}
+
+.health-item input[type="checkbox"] {
+    flex: 0 0 16px;
+    margin: 0;
+}
+
+.health-label {
+    flex: 1;
+    min-width: 0;
+}
+
+.health-hint {
+    display: block;
+    font-size: 0.65rem;
+    font-weight: 400;
+    color: #8f8f8f;
+}
+
+.health-link {
+    margin-left: 12px;
+    padding: 0;
+    background: none;
+    border: none;
+    color: var(--accent);
+    font-family: inherit;
+    font-size: inherit;
+    cursor: pointer;
+}
+
+.health-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    /* Siempre a la vista aunque la lista sea larga */
+    position: sticky;
+    bottom: 0;
+    padding: 8px 0;
+    background: #000;
+}
+
+.health-bar .health-open {
+    margin-top: 0;
+}
+
+.health-open.primary {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.health-open:disabled {
+    border-color: #333;
+    color: #666;
+    cursor: default;
+}
+
+.health-body .health-failure {
+    color: #fff;
+    border-left: 3px solid #fff;
+    padding-left: 8px;
+}
+
+.health-contents {
+    padding: 0 0 6px 30px;
+    font-size: 0.65rem;
+    color: #8f8f8f;
+    overflow-wrap: anywhere;
+}
+
+.health-check .health-contents summary {
+    display: inline;
+    padding: 0;
+    font-size: inherit;
+    color: var(--accent);
+}
+
+/* --- INTERRUPTOR DE PROGRAMAS DE INICIO --- */
+.health-item.off .health-label {
+    color: #8f8f8f;
+}
+
+div.health-item {
+    align-items: center;
+}
+
+.health-switch {
+    flex: 0 0 36px;
+    height: 18px;
+    padding: 0;
+    position: relative;
+    background: #000;
+    border: 1px solid #777;
+    cursor: pointer;
+    transition: 0.15s;
+}
+
+.health-switch::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 12px;
+    height: 12px;
+    background: #999;
+    transition: 0.15s;
+}
+
+.health-switch.on {
+    background: var(--accent);
+    border-color: var(--accent);
+}
+
+.health-switch.on::after {
+    left: 20px;
+    background: #000;
+}
+
+.health-switch:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+}
+
+.health-switch:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+/* --- VENTANA DE CONFIRMACIÓN --- */
+.confirm-box {
+    width: min(480px, calc(100vw - 80px));
+    box-sizing: border-box;
+    padding: 34px 24px 24px;
+    background: #000;
+    color: #fff;
+    border: 2px solid var(--neon-border);
+    box-shadow: 0 0 45px rgba(255, 255, 255, 0.25);
+    font-family: var(--font-stack);
+    -webkit-app-region: no-drag;
+}
+
+.confirm-box::backdrop {
+    background: rgba(0, 0, 0, 0.8);
+}
+
+.confirm-tag {
+    position: absolute;
+    top: 0;
+    left: 0;
+    padding: 3px 10px;
+    background: var(--neon-border);
+    color: #000;
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 2px;
+}
+
+.confirm-title {
+    margin-bottom: 14px;
+    font-family: var(--font-display);
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+.confirm-list {
+    max-height: 190px;
+    overflow-y: auto;
+    padding-right: 6px;
+    font-size: 0.75rem;
+}
+
+.confirm-box p {
+    margin: 14px 0 20px;
+    font-size: 0.75rem;
+    line-height: 1.5;
+    color: #bbb;
+}
+
+.confirm-buttons {
+    display: flex;
+    gap: 12px;
+}
+
+.confirm-buttons .btn-save {
+    flex: 1;
+    padding: 13px 8px;
+    font-size: 0.75rem;
+    letter-spacing: 1px;
+}
+
+.confirm-buttons .confirm-no {
+    color: #fff;
+    border-color: #777;
+}
+
+.confirm-buttons .confirm-no:hover {
+    background: #fff;
+    color: #000;
+    box-shadow: none;
+}

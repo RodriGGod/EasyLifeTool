@@ -35,7 +35,7 @@ jobs:
       - name: Run tests
         run: |
           pip install pytest
-          python -m pytest tests -v
+          python -m pytest tests -v -rP
 
       - name: Build EZLife (onedir combinado)
         working-directory: src
